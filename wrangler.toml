@@ -1,0 +1,12 @@
+# Cloudflare Workers Static Assets configuration for `Workers Builds: pasal-os`
+# Set Build Command in Cloudflare Dashboard -> Settings -> Build:
+#   cd frontend && npm ci && BUILD_TARGET=cloudflare npm run build
+# Deploy Command:
+#   npx wrangler deploy
+name = "pasal-os"
+compatibility_date = "2026-01-01"
+
+[assets]
+directory = "./frontend/out"
+not_found_handling = "404-page"
+html_handling = "auto-trailing-slash"
