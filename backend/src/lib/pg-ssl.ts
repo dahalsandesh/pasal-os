@@ -4,11 +4,21 @@
  */
 import type pg from "pg";
 
+function isManagedCloudPgHost(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  return (
+    host === "aivencloud.com" ||
+    host.endsWith(".aivencloud.com") ||
+    host === "render.com" ||
+    host.endsWith(".render.com")
+  );
+}
+
 export function buildPgConnectionOptions(rawUrl: string): pg.ClientConfig {
   const parsed = new URL(rawUrl);
   const sslMode = parsed.searchParams.get("sslmode");
 
-  if (!sslMode && !rawUrl.includes("aivencloud.com") && !rawUrl.includes("render.com")) {
+  if (!sslMode && !isManagedCloudPgHost(parsed.hostname)) {
     return { connectionString: rawUrl };
   }
 

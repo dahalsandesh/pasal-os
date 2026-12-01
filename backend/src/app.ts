@@ -4,6 +4,7 @@
  */
 import cors from "@fastify/cors";
 import jwt from "@fastify/jwt";
+import rateLimit from "@fastify/rate-limit";
 import swagger from "@fastify/swagger";
 import swaggerUi from "@fastify/swagger-ui";
 import Fastify, { type FastifyInstance } from "fastify";
@@ -31,6 +32,11 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
 
   await app.register(jwt, { secret: env.JWT_ACCESS_SECRET });
+
+  await app.register(rateLimit, {
+    max: env.NODE_ENV === "test" ? 2000 : 300,
+    timeWindow: "1 minute",
+  });
 
   await app.register(swagger, {
     openapi: {

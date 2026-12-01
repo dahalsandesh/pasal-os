@@ -32,18 +32,22 @@ const RefreshSchema = z.object({
 });
 
 export async function authRoutes(server: FastifyInstance): Promise<void> {
-  server.post("/auth/register/", async (request, reply) => {
+  const authRateLimit = {
+    config: { rateLimit: { max: 40, timeWindow: "1 minute" } },
+  };
+
+  server.post("/auth/register/", authRateLimit, async (request, reply) => {
     const body = RegisterSchema.parse(request.body);
     const result = await registerOwnerWithStore(server, body);
     return reply.code(201).send(result);
   });
 
-  server.post("/auth/login/", async (request) => {
+  server.post("/auth/login/", authRateLimit, async (request) => {
     const body = LoginSchema.parse(request.body);
     return loginUser(server, body.email, body.password);
   });
 
-  server.post("/auth/refresh/", async (request) => {
+  server.post("/auth/refresh/", authRateLimit, async (request) => {
     const body = RefreshSchema.parse(request.body);
     return refreshAccessToken(server, body.refreshToken);
   });

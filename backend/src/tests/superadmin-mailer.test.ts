@@ -63,6 +63,11 @@ describe("Platform Superadmin, Deferred Email & Cloud TLS Config", () => {
       "postgres://user:pass@db.aivencloud.com:24889/defaultdb?sslmode=require",
     );
     expect(tlsOpts.ssl).toEqual({ rejectUnauthorized: false });
+
+    const spoofed = buildPgConnectionOptions(
+      "postgres://user:pass@evil-aivencloud.com.attacker.tld:5432/db",
+    );
+    expect(spoofed.ssl).toBeUndefined();
     await app.close();
   });
 });
