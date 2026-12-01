@@ -1,22 +1,48 @@
-# Cloudflare Pages + Render + Aiven Separation Guide
+# Cloudflare + Render + Aiven Production Setup Guide
 
-1. **Database (`Aiven PostgreSQL`):**
-   - Set `DATABASE_URL` in Render Environment Variables and GitHub Actions Secrets (`production` / repo).
-   - App automatically adapts `?sslmode=require` TLS cleanly in Node `pg` (`backend/src/lib/pg-ssl.ts`).
+## 1. Aiven PostgreSQL (Database)
+- Verify service status is **Running** (green) in Aiven Console (`pasal-os-dahalsandesh55-cbd3.d.aivencloud.com` must resolve cleanly).
+- Append `&connection_limit=5` to your URI (`...sslmode=require&connection_limit=5`) to stay comfortably inside Aiven Free Tier's `20` total connection limit.
 
-2. **Backend (`Render Web Service`):**
-   - Import `infra/render/render.yaml` or configure Root Directory `backend`:
-     - Build Command: `npm ci && npx prisma generate && npm run build`
-     - Start Command: `npx prisma db push --skip-generate && node dist/server.js`
-     - Health Check Path: `/health`
-   - Keep-Alive Cron: `.github/workflows/keep-alive.yml` pings `vars.RENDER_HEALTH_URL` every **13 minutes** (inside Render's 15-minute free-tier idle timeout).
+## 2. Render Backend Service (`Docker` OR `Node`)
+Recommended branch: **`main`** (after merging `develop -> staging -> main`).
 
-3. **Frontend (`Cloudflare Pages`):**
-   - Root Directory: `frontend`
-   - Build Command: `BUILD_TARGET=cloudflare npm run build`
-   - Output Directory: `out`
-   - Env Var: `NEXT_PUBLIC_API_URL=https://<your-render-service>.onrender.com/api/v1`
+If using **Language: `Docker`** in Render Web Service setup (recommended—uses our tested `backend/Dockerfile`):
 
-4. **Superadmin & Deferred Email:**
-   - Set `SUPERADMIN_EMAILS=dahalsandesh55@gmail.com` in Render env & GitHub Variables.
-   - `EMAIL_ENABLED=false` stays off while Superadmin handles direct member assignment (`/api/v1/admin/stores/:id/members/`) and password resets (`/api/v1/admin/users/:id/reset-password/`).
+| Render Field | Exact Value | Notes |
+|---|---|---|
+| **Language** | `Docker` | Do not pick Python (backend is Node 22 + TypeScript) |
+| **Branch** | `main` | Or `staging` for a separate staging backend |
+| **Root Directory** | `backend` | Relative to repo root |
+| **Docker Build Context Directory** | `.` | Relative to `backend/` (default `.`) |
+| **Dockerfile Path** | `./Dockerfile` | Resolves to `backend/Dockerfile` |
+| **Registry Credential** | *(Leave empty / None)* | Builds straight from GitHub repo |
+| **Docker Command** | *(Leave blank)* | Uses Dockerfile `CMD`: runs `npx prisma db push --skip-generate && node dist/server.js` |
+| **Pre-Deploy Command** | *(Leave blank on Free tier)* | Paid tiers can optionally move `npx prisma db push --skip-generate` here |
+| **Health Check Path** | `/health` | Returns HTTP 200 JSON |
+| **Auto-Deploy** | `On Commit` | Auto-deploys cleanly after PR merge |
+| **Included Paths (Build Filter)** | `backend/**` | Avoids rebuilding API on frontend/mobile/docs changes |
+| **Ignored Paths (Build Filter)** | `docs/**`, `**/*.md` | Skips doc-only commits |
+
+**Render Environment Variables (`Key` -> `Value`):**
+- `NODE_ENV` = `production`
+- `PORT` = `10000`
+- `DATABASE_URL` = `postgres://avnadmin:<PASSWORD>@pasal-os-dahalsandesh55-cbd3.d.aivencloud.com:24889/defaultdb?sslmode=require&connection_limit=5`
+- `JWT_ACCESS_SECRET` = *(32+ random hex/characters)*
+- `JWT_REFRESH_SECRET` = *(different 32+ random hex/characters)*
+- `CORS_ORIGIN` = `https://<your-cloudflare-domain>,http://localhost:3000`
+- `SUPERADMIN_EMAILS` = `dahalsandesh55@gmail.com`
+- `EMAIL_ENABLED` = `false`
+- `OPEN_FOOD_FACTS_TIMEOUT_MS` = `1200`
+
+*(Alternative `Language: Node` uses `infra/render/render.yaml`: Root Directory `backend`, Build `npm ci && npx prisma generate && npm run build`, Start `npx prisma db push --skip-generate && node dist/server.js`.)*
+
+## 3. Cloudflare Frontend (`Workers Builds: pasal-os`)
+- **Production branch:** `main`
+- **Root directory:** `/` (reads root `wrangler.toml`)
+- **Build command:** `cd frontend && npm ci && BUILD_TARGET=cloudflare npm run build`
+- **Deploy command:** `npx wrangler deploy`
+- **Build Environment Variable:** `NEXT_PUBLIC_API_URL` = `https://<your-render-service>.onrender.com/api/v1`
+
+## 4. Keep-Alive Cron (Prevents 15-min Free Render Sleep)
+- Add GitHub Repository Variable `RENDER_HEALTH_URL` = `https://<your-render-service>.onrender.com/health` (`Settings -> Secrets and variables -> Actions -> Variables`).

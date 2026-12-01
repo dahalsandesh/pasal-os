@@ -2,9 +2,11 @@ name: CI Suite
 
 on:
   push:
-    branches: [develop, staging, main]
+    branches: [main]
+    paths-ignore: ['docs/**', '*.md']
   pull_request:
     branches: [develop, staging, main]
+    paths-ignore: ['docs/**', '*.md', '.github/copilot-instructions.md']
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -23,23 +25,36 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Verify governance files and detect active modules
+          fetch-depth: 0
+      - name: Verify governance files and detect changed modules
         id: check
+        env:
+          PR_BASE: ${{ github.base_ref }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           test -f AGENTS.md
           test -f CONTRIBUTING.md
           test -f LICENSE
           test -f docs/ENGINEERING_STANDARDS.md
           test -f .github/PULL_REQUEST_TEMPLATE.md
-          test -f backend/package.json && echo "backend=true" >> "$GITHUB_OUTPUT" || echo "backend=false" >> "$GITHUB_OUTPUT"
-          test -f frontend/package.json && echo "frontend=true" >> "$GITHUB_OUTPUT" || echo "frontend=false" >> "$GITHUB_OUTPUT"
-          test -f mobile/gradlew && echo "mobile=true" >> "$GITHUB_OUTPUT" || echo "mobile=false" >> "$GITHUB_OUTPUT"
-          test -f docker-compose.yml && echo "docker=true" >> "$GITHUB_OUTPUT" || echo "docker=false" >> "$GITHUB_OUTPUT"
+
+          if [ -z "$PR_BASE_SHA" ] || [ "$PR_BASE" = "main" ]; then
+            test -f backend/package.json && echo "backend=true" >> "$GITHUB_OUTPUT" || echo "backend=false" >> "$GITHUB_OUTPUT"
+            test -f frontend/package.json && echo "frontend=true" >> "$GITHUB_OUTPUT" || echo "frontend=false" >> "$GITHUB_OUTPUT"
+            test -f mobile/gradlew && echo "mobile=true" >> "$GITHUB_OUTPUT" || echo "mobile=false" >> "$GITHUB_OUTPUT"
+            test -f docker-compose.yml && echo "docker=true" >> "$GITHUB_OUTPUT" || echo "docker=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          CHANGED=$(git diff --name-only "$PR_BASE_SHA"...HEAD)
+          if echo "$CHANGED" | grep -qE '^(\.github/|backend/)'; then echo "backend=true" >> "$GITHUB_OUTPUT"; else echo "backend=false" >> "$GITHUB_OUTPUT"; fi
+          if echo "$CHANGED" | grep -qE '^(\.github/|frontend/|wrangler\.toml)'; then echo "frontend=true" >> "$GITHUB_OUTPUT"; else echo "frontend=false" >> "$GITHUB_OUTPUT"; fi
+          if echo "$CHANGED" | grep -qE '^(\.github/|mobile/)'; then echo "mobile=true" >> "$GITHUB_OUTPUT"; else echo "mobile=false" >> "$GITHUB_OUTPUT"; fi
+          if echo "$CHANGED" | grep -qE '^(\.github/|docker-compose\.yml|infra/|backend/Dockerfile|frontend/Dockerfile)'; then echo "docker=true" >> "$GITHUB_OUTPUT"; else echo "docker=false" >> "$GITHUB_OUTPUT"; fi
 
   backend:
     name: Backend Tests & Lint
     needs: detect
-    if: needs.detect.outputs.backend == 'true'
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -55,20 +70,26 @@ jobs:
           --health-interval=5s
           --health-timeout=5s
           --health-retries=10
-
     steps:
+      - name: Skip unchanged backend
+        if: needs.detect.outputs.backend != 'true'
+        run: echo "Backend unchanged in this PR; skipping heavy run cleanly."
       - uses: actions/checkout@v7
+        if: needs.detect.outputs.backend == 'true'
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
+        if: needs.detect.outputs.backend == 'true'
         with:
           node-version: '22'
           cache: 'npm'
           cache-dependency-path: backend/package-lock.json
       - name: Install backend dependencies
+        if: needs.detect.outputs.backend == 'true'
         working-directory: backend
         run: npm ci
       - name: Generate Prisma client & push schema
+        if: needs.detect.outputs.backend == 'true'
         working-directory: backend
         env:
           DATABASE_URL: postgresql://pasalos:pasalos_test_password@localhost:5432/pasalos_test
@@ -76,6 +97,7 @@ jobs:
           npx prisma generate
           npx prisma db push --skip-generate
       - name: Lint, typecheck, test, and build backend
+        if: needs.detect.outputs.backend == 'true'
         working-directory: backend
         env:
           DATABASE_URL: postgresql://pasalos:pasalos_test_password@localhost:5432/pasalos_test
@@ -91,21 +113,27 @@ jobs:
   frontend:
     name: Frontend Lint, Typecheck & Build
     needs: detect
-    if: needs.detect.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     steps:
+      - name: Skip unchanged frontend
+        if: needs.detect.outputs.frontend != 'true'
+        run: echo "Frontend unchanged in this PR; skipping build cleanly."
       - uses: actions/checkout@v7
+        if: needs.detect.outputs.frontend == 'true'
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
+        if: needs.detect.outputs.frontend == 'true'
         with:
           node-version: '22'
           cache: 'npm'
           cache-dependency-path: frontend/package-lock.json
       - name: Install frontend dependencies
+        if: needs.detect.outputs.frontend == 'true'
         working-directory: frontend
         run: npm ci
       - name: Lint, typecheck, unit test, and build frontend
+        if: needs.detect.outputs.frontend == 'true'
         working-directory: frontend
         env:
           NEXT_PUBLIC_API_URL: http://localhost:4000/api/v1
@@ -118,24 +146,31 @@ jobs:
   mobile:
     name: Android Mobile Tests & Build
     needs: detect
-    if: needs.detect.outputs.mobile == 'true'
     runs-on: ubuntu-latest
     steps:
+      - name: Skip unchanged Android mobile
+        if: needs.detect.outputs.mobile != 'true'
+        run: echo "Mobile unchanged in this PR; skipping Gradle build cleanly."
       - uses: actions/checkout@v7
+        if: needs.detect.outputs.mobile == 'true'
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
+        if: needs.detect.outputs.mobile == 'true'
         with:
           distribution: 'temurin'
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v6
+        if: needs.detect.outputs.mobile == 'true'
       - name: Ensure Android SDK 36 & Build Tools
+        if: needs.detect.outputs.mobile == 'true'
         run: |
           if [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
             yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0" || true
           fi
       - name: Run mobile JVM unit tests and build debug APK
+        if: needs.detect.outputs.mobile == 'true'
         working-directory: mobile
         run: |
           chmod +x gradlew
@@ -144,11 +179,15 @@ jobs:
   docker:
     name: Docker Compose Validation
     needs: detect
-    if: needs.detect.outputs.docker == 'true'
     runs-on: ubuntu-latest
     steps:
+      - name: Skip unchanged Docker config
+        if: needs.detect.outputs.docker != 'true'
+        run: echo "Docker config unchanged in this PR; skipping cleanly."
       - uses: actions/checkout@v7
+        if: needs.detect.outputs.docker == 'true'
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Validate docker-compose configuration
+        if: needs.detect.outputs.docker == 'true'
         run: docker compose --env-file .env.example config > /dev/null

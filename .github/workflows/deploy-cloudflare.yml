@@ -29,7 +29,7 @@ jobs:
             echo "Skipping Cloudflare auto-publish: add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets if you want GitHub-triggered publishes."
           fi
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: steps.check_creds.outputs.enabled == 'true'
         with:
           node-version: '22'

@@ -33,7 +33,8 @@ export async function startPubSub(): Promise<void> {
   initialized = true;
 
   const connCfg = buildPgConnectionOptions(getEnv().DATABASE_URL);
-  publishPool = new pg.Pool({ ...connCfg, max: 3 });
+  // Keep pool small (2) to stay safely inside Aiven free tier's 20-connection limit across deploys.
+  publishPool = new pg.Pool({ ...connCfg, max: 2 });
 
   const client = new pg.Client(connCfg);
   client.on("notification", (msg) => {
