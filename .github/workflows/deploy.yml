@@ -1,0 +1,96 @@
+name: Production Deploy (Render & Cloudflare)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - 'frontend/**'
+      - 'infra/render/**'
+      - 'wrangler.toml'
+  workflow_dispatch:
+
+jobs:
+  deploy-backend:
+    name: Sync DB & Trigger Render Deploy
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check backend deploy config
+        id: cfg
+        env:
+          DB_URL: ${{ secrets.DATABASE_URL }}
+          HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          [ -n "$DB_URL" ] && echo "has_db=true" >> "$GITHUB_OUTPUT" || echo "has_db=false" >> "$GITHUB_OUTPUT"
+          [ -n "$HOOK_URL" ] && echo "has_hook=true" >> "$GITHUB_OUTPUT" || echo "has_hook=false" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v7
+        if: steps.cfg.outputs.has_db == 'true'
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Push Prisma schema to production DB
+        if: steps.cfg.outputs.has_db == 'true'
+        working-directory: backend
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        continue-on-error: true
+        run: |
+          npm ci --omit=dev
+          npx prisma db push --skip-generate --accept-data-loss=false
+
+      - name: Notify Render Deploy Hook
+        if: steps.cfg.outputs.has_hook == 'true'
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: curl -fsSL -X POST "$RENDER_DEPLOY_HOOK_URL" > /dev/null
+
+  deploy-frontend:
+    name: Deploy Frontend to Cloudflare Workers
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check Cloudflare secrets
+        id: cf
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "$CF_TOKEN" ] && [ -n "$CF_ACCOUNT" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping Actions Wrangler deploy (using Cloudflare Workers Builds Git integration)."
+          fi
+
+      - uses: actions/setup-node@v7
+        if: steps.cf.outputs.enabled == 'true'
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build static export
+        if: steps.cf.outputs.enabled == 'true'
+        working-directory: frontend
+        env:
+          BUILD_TARGET: cloudflare
+          NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL || 'https://pasal-os.onrender.com/api/v1' }}
+        run: |
+          npm ci
+          npm run build
+
+      - name: Publish to Cloudflare Workers
+        if: steps.cf.outputs.enabled == 'true'
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy

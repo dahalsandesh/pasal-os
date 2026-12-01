@@ -177,7 +177,7 @@ export default function InventoryPage() {
                         </td>
                         <td className="px-4 py-3 text-right">
                           <span
-                            className={`inline-flex rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
+                            className={`inline-flex rounded-md border px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
                               low
                                 ? "border-amber-200 bg-amber-50 text-amber-800"
                                 : "border-emerald-200 bg-emerald-50 text-emerald-700"
@@ -187,11 +187,11 @@ export default function InventoryPage() {
                           </span>
                         </td>
                         {store?.role !== "CASHIER" && (
-                          <td className="px-4 py-3 text-right font-mono tabular-nums text-slate-600">
+                          <td className="px-4 py-3 text-right tabular-nums text-slate-600">
                             {p.costPrice ? Number(p.costPrice).toFixed(2) : "—"}
                           </td>
                         )}
-                        <td className="px-4 py-3 text-right font-mono font-bold tabular-nums text-slate-900">
+                        <td className="px-4 py-3 text-right font-semibold tabular-nums text-slate-900">
                           {Number(p.sellingPrice).toFixed(2)}
                         </td>
                         {store?.sector === "PHARMACY" && (

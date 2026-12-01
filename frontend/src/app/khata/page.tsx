@@ -145,11 +145,11 @@ export default function KhataPage() {
                   >
                     <div>
                       <div className="text-sm font-semibold text-slate-900">{c.name}</div>
-                      <div className="mt-0.5 font-mono text-xs text-slate-500">
+                      <div className="mt-0.5 text-xs tabular-nums text-slate-500">
                         {c.phone || "No phone"}
                       </div>
                       <div
-                        className={`mt-2 font-mono text-sm font-bold tabular-nums ${
+                        className={`mt-2 text-sm font-semibold tabular-nums ${
                           due > 0 ? "text-amber-700" : "text-slate-400"
                         }`}
                       >
@@ -206,7 +206,7 @@ export default function KhataPage() {
                       {s.phone || s.address || "Distributor"}
                     </div>
                     <div
-                      className={`mt-2 font-mono text-sm font-bold tabular-nums ${
+                      className={`mt-2 text-sm font-semibold tabular-nums ${
                         payable > 0 ? "text-teal-700" : "text-slate-400"
                       }`}
                     >

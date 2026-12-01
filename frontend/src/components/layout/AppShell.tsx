@@ -101,19 +101,14 @@ export function AppShell({
             <img src="/logo.png" alt="PasalOS" className="h-9 w-9 rounded-xl object-contain" />
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-base font-bold tracking-tight text-slate-900">PasalOS</span>
+                <span className="text-base font-semibold tracking-tight text-slate-900">PasalOS</span>
                 {activeStore && (
-                  <>
-                    <span className="rounded-md border border-teal-200 bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-teal-800">
-                      {activeStore.sector}
-                    </span>
-                    <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
-                      {activeStore.role}
-                    </span>
-                  </>
+                  <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                    {activeStore.sector} · {activeStore.role}
+                  </span>
                 )}
               </div>
-              <p className="font-mono text-[11px] text-slate-500">{todayBs}</p>
+              <p className="text-[11px] font-medium text-slate-500">{todayBs}</p>
             </div>
           </div>
 

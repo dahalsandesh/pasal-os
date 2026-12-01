@@ -52,8 +52,8 @@ export function DynamicQrModal({
           </button>
         </div>
 
-        <h3 className="text-sm font-bold text-slate-900">{store.storeName}</h3>
-        <div className="mt-1 font-mono text-2xl font-bold tabular-nums text-teal-700">
+        <h3 className="text-sm font-semibold text-slate-900">{store.storeName}</h3>
+        <div className="mt-1 text-2xl font-bold tabular-nums text-teal-700">
           NPR {amountNpr.toFixed(2)}
         </div>
         <div className="mt-0.5 text-[11px] text-slate-500">

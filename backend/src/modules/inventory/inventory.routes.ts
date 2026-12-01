@@ -31,7 +31,11 @@ const ProductCreateSchema = z.object({
   rackLocation: z.string().max(80).optional(),
   genericComposition: z.string().max(160).optional(),
   manufacturer: z.string().max(120).optional(),
-  imageUrl: z.string().max(500).optional(),
+  imageUrl: z
+    .string()
+    .max(500)
+    .refine((v) => !v.trim() || /^https?:\/\//i.test(v.trim()), "Image URL must start with http:// or https://")
+    .optional(),
   initialBatchNumber: z.string().max(80).optional(),
   initialExpiryDate: z.string().optional(),
 });

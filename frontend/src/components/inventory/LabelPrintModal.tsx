@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * Printable barcode & QR sticker modal generating Code-128B labels with price
- * and optional QR code for shelf tags or loose/unlabelled inventory packs.
+ * Printable barcode & QR sticker modal supporting both the counter's 58mm/80mm
+ * thermal receipt printer (sequential strip) and multi-column sticker sheets.
  */
 import { Printer, X } from "lucide-react";
 import { useState } from "react";
@@ -20,6 +20,7 @@ export function LabelPrintModal({
 }) {
   const [copies, setCopies] = useState(4);
   const [includeQr, setIncludeQr] = useState(true);
+  const [layout, setLayout] = useState<"thermal" | "sheet">("thermal");
   const codeValue = (product.barcode || product.sku).trim();
 
   return (
@@ -30,7 +31,15 @@ export function LabelPrintModal({
             <h3 className="text-base font-semibold text-slate-900">Print Barcode &amp; QR Labels</h3>
             <p className="text-xs text-slate-500">{product.name}</p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={layout}
+              onChange={(e) => setLayout(e.target.value as "thermal" | "sheet")}
+              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800"
+            >
+              <option value="thermal">Same Thermal Printer (Roll)</option>
+              <option value="sheet">Label Sheet (2-Col)</option>
+            </select>
             <select
               value={copies}
               onChange={(e) => setCopies(Number(e.target.value))}
@@ -71,24 +80,34 @@ export function LabelPrintModal({
         </div>
 
         <div className="overflow-y-auto rounded-xl bg-slate-100 p-4">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div
+            className={
+              layout === "thermal"
+                ? "thermal-slip mx-auto space-y-2"
+                : "grid grid-cols-1 gap-3 sm:grid-cols-2"
+            }
+          >
             {Array.from({ length: copies }).map((_, idx) => (
               <div
                 key={idx}
-                className="flex items-center justify-between gap-2 rounded-lg border border-slate-300 bg-white p-3 text-slate-900"
+                className={`flex items-center justify-between gap-2 bg-white p-3 text-slate-900 ${
+                  layout === "thermal"
+                    ? "border-b border-dashed border-slate-300"
+                    : "rounded-lg border border-slate-300"
+                }`}
               >
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-[9px] font-semibold uppercase tracking-wide text-slate-500">
                     {storeName}
                   </div>
                   <div className="truncate text-xs font-bold text-slate-900">{product.name}</div>
-                  <div className="mb-1.5 font-mono text-xs font-bold text-teal-800">
+                  <div className="mb-1.5 text-xs font-semibold tabular-nums text-teal-800">
                     NPR {Number(product.sellingPrice).toFixed(2)}{" "}
                     <span className="font-normal text-slate-500">/ {product.baseUnit}</span>
                   </div>
                   <BarcodeSvg value={codeValue} height={30} />
                 </div>
-                {includeQr && <QrCodeGraphic value={codeValue} size={56} label={product.sku} />}
+                {includeQr && <QrCodeGraphic value={codeValue} size={52} label={product.sku} />}
               </div>
             ))}
           </div>

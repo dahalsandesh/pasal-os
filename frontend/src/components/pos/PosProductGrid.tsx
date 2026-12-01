@@ -100,7 +100,7 @@ export function PosProductGrid({
                   </div>
                 </div>
                 <div className="mt-3 flex items-end justify-between border-t border-slate-100 pt-2">
-                  <span className="font-mono text-xs font-bold text-slate-900">
+                  <span className="text-xs font-semibold tabular-nums text-slate-900">
                     NPR {Number(p.sellingPrice).toFixed(0)}
                   </span>
                   <span

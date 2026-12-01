@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * Clean SaaS login view featuring PasalOS brand mark, email/password authentication,
- * Toast feedback, and quick-fill buttons for seeded Nepal multi-sector demo accounts.
+ * Minimal, finance-grade workspace sign-in screen with Toast feedback and
+ * strictly non-privileged retail demo presets (Superadmin credentials stay private).
  */
 import { ArrowRight, Loader2 } from "lucide-react";
 import Link from "next/link";
@@ -15,8 +15,7 @@ import type { AuthSession } from "@/lib/types";
 const DEMO_ACCOUNTS = [
   { label: "Pharmacy", email: "pharmacy@pasalos.np" },
   { label: "Kirana Mart", email: "kirana@pasalos.np" },
-  { label: "Cafe Tabs", email: "cafe@pasalos.np" },
-  { label: "Superadmin", email: "superadmin@pasalos.np" },
+  { label: "Cafe & Tabs", email: "cafe@pasalos.np" },
 ];
 
 export default function LoginPage() {
@@ -54,18 +53,18 @@ export default function LoginPage() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-10">
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-7 shadow-sm sm:p-8">
+      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-7 shadow-xs sm:p-8">
         <div className="mb-7 flex items-center gap-3.5">
-          <img src="/logo.png" alt="PasalOS Logo" className="h-12 w-12 rounded-xl object-contain" />
+          <img src="/logo.png" alt="PasalOS" className="h-11 w-11 rounded-xl object-contain" />
           <div>
-            <h1 className="text-xl font-bold tracking-tight text-slate-900">Sign in to PasalOS</h1>
-            <p className="text-xs text-slate-500">Inventory, Quick-Billing &amp; Khata Control</p>
+            <h1 className="text-lg font-semibold tracking-tight text-slate-900">Sign in to PasalOS</h1>
+            <p className="text-xs text-slate-500">Retail POS, Inventory &amp; Khata Accounting</p>
           </div>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label htmlFor="login-email" className="mb-1.5 block text-xs font-semibold text-slate-700">
+            <label htmlFor="login-email" className="mb-1.5 block text-xs font-medium text-slate-700">
               Email Address
             </label>
             <input
@@ -80,7 +79,7 @@ export default function LoginPage() {
           </div>
 
           <div>
-            <label htmlFor="login-pass" className="mb-1.5 block text-xs font-semibold text-slate-700">
+            <label htmlFor="login-pass" className="mb-1.5 block text-xs font-medium text-slate-700">
               Password
             </label>
             <input
@@ -103,18 +102,18 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-teal-700 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60"
+            className="flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#0f766e] text-sm font-medium text-white transition hover:bg-[#115e59] disabled:opacity-60"
           >
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
-            Continue to Workspace
+            Sign In
           </button>
         </form>
 
         <div className="mt-6 border-t border-slate-100 pt-5">
-          <p className="mb-2.5 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
-            Quick Demo Presets (Password: Demo@1234)
+          <p className="mb-2.5 text-[11px] font-medium text-slate-500">
+            Explore sample store workspaces
           </p>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-2">
             {DEMO_ACCOUNTS.map((demo) => (
               <button
                 key={demo.email}
@@ -123,7 +122,7 @@ export default function LoginPage() {
                   setEmail(demo.email);
                   setPassword("Demo@1234");
                 }}
-                className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-left text-xs font-medium text-slate-700 transition hover:border-teal-500 hover:bg-teal-50/50 hover:text-teal-900"
+                className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-center text-xs font-medium text-slate-700 transition hover:border-teal-500 hover:bg-teal-50/50 hover:text-teal-900"
               >
                 {demo.label}
               </button>

@@ -218,7 +218,7 @@ function StatCard({ label, value }: { label: string; value: number }) {
       <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
         {label}
       </div>
-      <div className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-slate-900">
+      <div className="mt-1.5 text-2xl font-semibold tabular-nums text-slate-900">
         {value.toLocaleString()}
       </div>
     </div>

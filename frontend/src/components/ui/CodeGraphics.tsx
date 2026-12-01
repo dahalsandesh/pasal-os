@@ -2,12 +2,23 @@
 
 /**
  * Reusable client-rendered visual primitives: scannable offline QR codes,
- * Code-128B printable barcode vectors, and resilient product image thumbnails.
+ * Code-128B printable barcode vectors, and sanitized product image thumbnails.
  */
 import { Package } from "lucide-react";
 import QRCode from "qrcode";
 import { useEffect, useState } from "react";
 import { encodeCode128B } from "@/lib/qr-barcode";
+
+function toSafeHttpUrl(raw?: string): string {
+  const trimmed = raw?.trim() ?? "";
+  if (!trimmed) return "";
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.href : "";
+  } catch {
+    return "";
+  }
+}
 
 export function QrCodeGraphic({
   value,
@@ -107,14 +118,14 @@ export function ProductThumb({
   size?: "sm" | "md";
 }) {
   const [failed, setFailed] = useState(false);
-  const cleanUrl = imageUrl?.trim() ?? "";
+  const safeUrl = toSafeHttpUrl(imageUrl);
   const dims = size === "md" ? "h-11 w-11" : "h-9 w-9";
 
   useEffect(() => {
     setFailed(false);
-  }, [cleanUrl]);
+  }, [safeUrl]);
 
-  if (!cleanUrl || failed) {
+  if (!safeUrl || failed) {
     return (
       <div
         className={`flex ${dims} shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-400`}
@@ -126,7 +137,7 @@ export function ProductThumb({
 
   return (
     <img
-      src={cleanUrl}
+      src={safeUrl}
       alt={name}
       onError={() => setFailed(true)}
       className={`${dims} shrink-0 rounded-lg border border-slate-200 bg-white object-cover`}

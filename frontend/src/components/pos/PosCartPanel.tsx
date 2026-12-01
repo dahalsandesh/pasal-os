@@ -116,7 +116,7 @@ export function PosCartPanel({
                 >
                   <Minus className="h-3 w-3" />
                 </button>
-                <span className="w-7 text-center font-mono font-bold text-slate-900">
+                <span className="w-7 text-center font-semibold tabular-nums text-slate-900">
                   {line.quantity}
                 </span>
                 <button
@@ -127,7 +127,7 @@ export function PosCartPanel({
                   <Plus className="h-3 w-3" />
                 </button>
               </div>
-              <div className="w-20 text-right font-mono font-bold text-teal-700">
+              <div className="w-20 text-right font-semibold tabular-nums text-teal-700">
                 {(line.sellingPrice * line.quantity).toFixed(2)}
               </div>
             </div>
@@ -206,9 +206,9 @@ export function PosCartPanel({
           </div>
         )}
 
-        <div className="flex items-center justify-between pt-1 text-base font-bold text-slate-900">
+        <div className="flex items-center justify-between pt-1 text-base font-semibold text-slate-900">
           <span>Grand Total</span>
-          <span className="font-mono text-teal-800">NPR {totals.totalDisplay}</span>
+          <span className="font-bold tabular-nums text-teal-800">NPR {totals.totalDisplay}</span>
         </div>
 
         {hasQrAmount && store && lines.length > 0 && (

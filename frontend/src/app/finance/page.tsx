@@ -189,7 +189,7 @@ export default function FinancePage() {
                         <span className="text-slate-700">
                           {ex.title} <span className="text-slate-400">({ex.category})</span>
                         </span>
-                        <span className="font-mono font-semibold tabular-nums text-rose-700">
+                        <span className="font-semibold tabular-nums text-rose-700">
                           -NPR {Number(ex.amount).toFixed(2)}
                         </span>
                       </div>
@@ -247,7 +247,7 @@ function KpiCard({
       <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
         {label}
       </div>
-      <div className={`mt-1.5 font-mono text-lg font-bold tabular-nums ${accent}`}>{value}</div>
+      <div className={`mt-1.5 text-lg font-semibold tabular-nums ${accent}`}>{value}</div>
       <div className="mt-0.5 text-[11px] text-slate-500">{sub}</div>
     </div>
   );

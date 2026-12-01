@@ -44,7 +44,7 @@ export function SalesHistoryCard({
             ) : (
               sales.slice(0, 20).map((s) => (
                 <tr key={s.id} className="hover:bg-slate-50/80">
-                  <td className="px-5 py-3 font-mono font-semibold text-slate-900">
+                  <td className="px-5 py-3 font-medium tabular-nums text-slate-900">
                     #{s.invoiceNumber}
                   </td>
                   <td className="px-4 py-3 text-slate-600">
@@ -61,7 +61,7 @@ export function SalesHistoryCard({
                       {s.status}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-right font-mono font-bold tabular-nums text-slate-900">
+                  <td className="px-4 py-3 text-right font-semibold tabular-nums text-slate-900">
                     {Number(s.totalAmount).toFixed(2)}
                   </td>
                   <td className="px-5 py-3 text-right">

@@ -80,7 +80,7 @@ export function DayShiftCard({
 
       {activeShift ? (
         <div className="space-y-3.5 text-xs">
-          <div className="grid grid-cols-2 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 font-mono tabular-nums">
+          <div className="grid grid-cols-2 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 tabular-nums">
             <div>
               <div className="text-[11px] text-slate-500">Opening Float</div>
               <div className="mt-0.5 font-bold text-slate-900">NPR {activeShift.openingCash}</div>
@@ -138,7 +138,7 @@ export function DayShiftCard({
           {recentShifts.slice(0, 3).map((s) => (
             <div
               key={s.id}
-              className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-[11px] tabular-nums text-slate-600"
+              className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] tabular-nums text-slate-600"
             >
               <span>{new Date(s.openedAt).toLocaleDateString()}</span>
               <span>
