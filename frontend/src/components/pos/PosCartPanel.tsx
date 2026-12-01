@@ -4,18 +4,21 @@
  * Right-hand POS billing checkout drawer managing item quantities, discounts,
  * payment methods (Cash, Fonepay/QR, Udharo, Split), and invoice submission.
  */
-import { CheckCircle2, Minus, Plus, Trash2 } from "lucide-react";
+import { CheckCircle2, Minus, Plus, QrCode, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { DynamicQrModal } from "@/components/pos/DynamicQrModal";
 import { calculateCartTotals, type CartLineDraft } from "@/lib/print-slip";
-import type { CustomerItem, PaymentMethod } from "@/lib/types";
+import type { CustomerItem, PaymentMethod, StoreSummary } from "@/lib/types";
 
 export function PosCartPanel({
+  store,
   lines,
   customers,
   onChangeQty,
   onClear,
   onCheckout,
 }: {
+  store: StoreSummary | null;
   lines: CartLineDraft[];
   customers: CustomerItem[];
   onChangeQty: (productId: string, delta: number) => void;
@@ -35,13 +38,19 @@ export function PosCartPanel({
   const [splitCash, setSplitCash] = useState("0");
   const [splitDigital, setSplitDigital] = useState("0");
   const [submitting, setSubmitting] = useState(false);
+  const [showQrModal, setShowQrModal] = useState(false);
 
   const totals = calculateCartTotals(lines, Number.parseFloat(discount || "0") || 0);
+  const parsedDigital = Number.parseFloat(splitDigital || "0") || 0;
+  const qrDueAmount =
+    paymentMethod === "QR_DIGITAL" ? Number(totals.totalDisplay) : parsedDigital;
+  const hasQrAmount =
+    paymentMethod === "QR_DIGITAL" || (paymentMethod === "SPLIT" && parsedDigital > 0);
   const splitRemaining = Math.max(
     0,
     Number(totals.totalDisplay) -
       (Number.parseFloat(splitCash || "0") || 0) -
-      (Number.parseFloat(splitDigital || "0") || 0),
+      parsedDigital,
   );
 
   const handleComplete = async () => {
@@ -60,6 +69,7 @@ export function PosCartPanel({
       setDiscount("0");
       setSplitCash("0");
       setSplitDigital("0");
+      setShowQrModal(false);
     } finally {
       setSubmitting(false);
     }
@@ -201,16 +211,60 @@ export function PosCartPanel({
           <span className="font-mono text-teal-800">NPR {totals.totalDisplay}</span>
         </div>
 
+        {hasQrAmount && store && lines.length > 0 && (
+          <button
+            type="button"
+            disabled={qrDueAmount <= 0}
+            onClick={() => setShowQrModal(true)}
+            className="flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-teal-300 bg-teal-50 text-xs font-semibold text-teal-800 hover:bg-teal-100 disabled:opacity-50"
+          >
+            <QrCode className="h-4 w-4" />
+            Show Dynamic Payment QR (NPR {qrDueAmount.toFixed(2)})
+          </button>
+        )}
+
         <button
           type="button"
           disabled={submitting || lines.length === 0}
-          onClick={handleComplete}
+          onClick={() => {
+            if (paymentMethod === "QR_DIGITAL" && store && !showQrModal) {
+              setShowQrModal(true);
+              return;
+            }
+            void handleComplete();
+          }}
           className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-teal-700 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
         >
           <CheckCircle2 className="h-4 w-4" />
-          {submitting ? "Processing..." : "Complete Sale & Print Estimate"}
+          {submitting
+            ? "Processing..."
+            : paymentMethod === "QR_DIGITAL"
+              ? "Pay via Dynamic QR & Print"
+              : "Complete Sale & Print Estimate"}
         </button>
+
+        {paymentMethod === "QR_DIGITAL" && lines.length > 0 && (
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={() => void handleComplete()}
+            className="w-full text-center text-[11px] font-medium text-slate-500 hover:text-slate-800"
+          >
+            Already confirmed QR payment? Save bill directly
+          </button>
+        )}
       </div>
+
+      {showQrModal && store && qrDueAmount > 0 && (
+        <DynamicQrModal
+          store={store}
+          amountNpr={qrDueAmount}
+          reference={`BILL-${Date.now().toString().slice(-6)}`}
+          busy={submitting}
+          onConfirmPaid={() => void handleComplete()}
+          onClose={() => setShowQrModal(false)}
+        />
+      )}
     </div>
   );
 }

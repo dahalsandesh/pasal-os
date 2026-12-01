@@ -38,10 +38,21 @@ async function main() {
 }
 
 async function seedSingleStore(cfg: SeedStoreSpec, passwordHash: string) {
-  const existingUser = await prisma.user.findUnique({ where: { email: cfg.email } });
+  const existingUser = await prisma.user.findUnique({
+    where: { email: cfg.email },
+    include: { memberships: { include: { store: true } } },
+  });
   if (existingUser) {
     if (cfg.isSuperadmin && !existingUser.isSuperadmin) {
       await prisma.user.update({ where: { id: existingUser.id }, data: { isSuperadmin: true } });
+    }
+    for (const m of existingUser.memberships) {
+      if (!m.store.qrMerchantCode) {
+        await prisma.store.update({
+          where: { id: m.storeId },
+          data: { qrMerchantCode: cfg.qrMerchantCode, qrProviderLabel: cfg.qrProviderLabel },
+        });
+      }
     }
     return;
   }
@@ -63,6 +74,8 @@ async function seedSingleStore(cfg: SeedStoreSpec, passwordHash: string) {
         sector: cfg.sector,
         phone: cfg.phone,
         address: cfg.address,
+        qrMerchantCode: cfg.qrMerchantCode,
+        qrProviderLabel: cfg.qrProviderLabel,
       },
     });
 
@@ -89,6 +102,8 @@ async function seedSingleStore(cfg: SeedStoreSpec, passwordHash: string) {
           isMenuItem: p.isMenuItem ?? false,
           rackLocation: p.rackLocation ?? "",
           genericComposition: p.genericComposition ?? "",
+          manufacturer: p.manufacturer ?? "",
+          imageUrl: p.imageUrl ?? "",
         },
       });
       skuToProduct.set(p.sku, { id: prod.id, name: prod.name, cost: p.costPrice, sell: p.sellingPrice });

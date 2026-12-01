@@ -6,7 +6,9 @@
  */
 import { Printer, X } from "lucide-react";
 import { useState } from "react";
+import { QrCodeGraphic } from "@/components/ui/CodeGraphics";
 import { adToBsParts } from "@/lib/bs-date";
+import { buildDynamicPaymentQrPayload } from "@/lib/qr-barcode";
 import type { SaleRecord, StoreSummary } from "@/lib/types";
 
 export function ThermalSlipModal({
@@ -117,7 +119,26 @@ export function ThermalSlipModal({
             </div>
 
             <div className="mt-3 border-t border-dashed border-slate-300 pt-2 text-center text-[10px] text-slate-600">
+              {Number(sale.digitalAmount) > 0 && (
+                <div className="my-2 flex flex-col items-center">
+                  <QrCodeGraphic
+                    value={buildDynamicPaymentQrPayload({
+                      storeName: store.storeName,
+                      merchantCode: store.qrMerchantCode,
+                      providerLabel: store.qrProviderLabel,
+                      amountNpr: Number(sale.digitalAmount),
+                      reference: `INV-${sale.invoiceNumber}`,
+                    })}
+                    size={76}
+                    label="Receipt Payment QR"
+                  />
+                  <span className="mt-1 text-[9px] text-slate-500">
+                    {store.qrProviderLabel || "Fonepay / NepalQR"} Ref #{sale.invoiceNumber}
+                  </span>
+                </div>
+              )}
               <p>{store.taxDisclaimer}</p>
+              {store.receiptFooter && <p className="mt-1 text-slate-700">{store.receiptFooter}</p>}
               <p className="mt-1 font-semibold">Powered by PasalOS</p>
             </div>
           </div>

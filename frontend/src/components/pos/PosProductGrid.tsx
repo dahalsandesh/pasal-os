@@ -4,6 +4,7 @@
  * Searchable POS item grid pairing USB barcode wedge input with clean clickable cards.
  */
 import { Barcode, Search } from "lucide-react";
+import { ProductThumb } from "@/components/ui/CodeGraphics";
 import type { ProductItem, StoreSector } from "@/lib/types";
 
 export function PosProductGrid({
@@ -83,13 +84,20 @@ export function PosProductGrid({
                 onClick={() => onSelectProduct(p)}
                 className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-3.5 text-left shadow-xs transition hover:border-teal-500 hover:shadow-sm"
               >
-                <div>
-                  <div className="line-clamp-2 text-xs font-semibold text-slate-900">{p.name}</div>
-                  {sector === "PHARMACY" && p.genericComposition && (
-                    <div className="mt-1 truncate text-[11px] font-medium text-teal-700">
-                      {p.genericComposition}
-                    </div>
-                  )}
+                <div className="flex items-start gap-2.5">
+                  <ProductThumb imageUrl={p.imageUrl} name={p.name} />
+                  <div className="min-w-0 flex-1">
+                    <div className="line-clamp-2 text-xs font-semibold text-slate-900">{p.name}</div>
+                    {sector === "PHARMACY" && p.genericComposition ? (
+                      <div className="mt-0.5 truncate text-[11px] font-medium text-teal-700">
+                        {p.genericComposition}
+                      </div>
+                    ) : p.manufacturer ? (
+                      <div className="mt-0.5 truncate text-[11px] text-slate-400">
+                        {p.manufacturer}
+                      </div>
+                    ) : null}
+                  </div>
                 </div>
                 <div className="mt-3 flex items-end justify-between border-t border-slate-100 pt-2">
                   <span className="font-mono text-xs font-bold text-slate-900">

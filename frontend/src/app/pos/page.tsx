@@ -109,6 +109,37 @@ export default function PosPage() {
     [addProductToCart, notify],
   );
 
+  // Capture physical USB / Bluetooth HID barcode scanner bursts even when focus is outside inputs
+  useEffect(() => {
+    let buffer = "";
+    let lastTick = 0;
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || unknownLookup || completedSale) {
+        return;
+      }
+      const now = Date.now();
+      if (now - lastTick > 90) buffer = "";
+      lastTick = now;
+
+      if (e.key === "Enter" && buffer.length >= 4) {
+        e.preventDefault();
+        const code = buffer;
+        buffer = "";
+        void handleBarcodeLookup(code);
+        return;
+      }
+      if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        buffer += e.key;
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [handleBarcodeLookup, unknownLookup, completedSale]);
+
   const handleRemoteScan = useCallback(
     (event: SseScanEvent) => {
       if (event.found && event.product) {
@@ -213,6 +244,7 @@ export default function PosPage() {
 
           <div className="lg:col-span-5">
             <PosCartPanel
+              store={store}
               lines={cart}
               customers={customers}
               onChangeQty={(productId, delta) => {

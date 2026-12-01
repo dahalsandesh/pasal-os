@@ -11,11 +11,13 @@ import {
   Package,
   ReceiptText,
   ScanBarcode,
+  Settings,
   ShieldCheck,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { StoreSettingsModal } from "@/components/layout/StoreSettingsModal";
 import { useToast } from "@/components/ui/ToastProvider";
 import {
   getActiveStore,
@@ -47,6 +49,7 @@ export function AppShell({
   const [activeStore, setActiveStore] = useState<StoreSummary | null>(null);
   const [todayBs, setTodayBs] = useState("");
   const [bellOpen, setBellOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   useEffect(() => {
     const loaded = loadStoredSession();
@@ -157,6 +160,18 @@ export function AppShell({
               )
             )}
 
+            {activeStore?.role === "OWNER" && (
+              <button
+                type="button"
+                onClick={() => setSettingsOpen(true)}
+                aria-label="Store Settings"
+                title="Store Settings & Payment QR"
+                className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+              >
+                <Settings className="h-4 w-4" />
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => {
@@ -222,6 +237,18 @@ export function AppShell({
       </header>
 
       <main className="mx-auto max-w-7xl px-4 py-5 sm:px-6">{children}</main>
+
+      {settingsOpen && activeStore && (
+        <StoreSettingsModal
+          activeStore={activeStore}
+          onSaved={(updatedStore) => {
+            setActiveStore(updatedStore);
+            setSettingsOpen(false);
+            if (onStoreChanged) onStoreChanged(updatedStore);
+          }}
+          onClose={() => setSettingsOpen(false)}
+        />
+      )}
 
       <nav
         className="no-print fixed right-0 bottom-0 left-0 z-30 grid border-t border-slate-200 bg-white/95 backdrop-blur md:hidden"

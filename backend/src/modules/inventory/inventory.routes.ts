@@ -7,6 +7,7 @@ import { notFound } from "../../lib/errors.js";
 import { prisma } from "../../lib/prisma.js";
 import { authenticate } from "../../middleware/auth.js";
 import { requireStoreRole } from "../../middleware/tenant-rbac.js";
+import { adjustProductStockAtomic } from "./inventory-adjust.service.js";
 import { importProductsFromCsv } from "./inventory-csv.service.js";
 import {
   createStoreProduct,
@@ -29,6 +30,8 @@ const ProductCreateSchema = z.object({
   isMenuItem: z.boolean().optional(),
   rackLocation: z.string().max(80).optional(),
   genericComposition: z.string().max(160).optional(),
+  manufacturer: z.string().max(120).optional(),
+  imageUrl: z.string().max(500).optional(),
   initialBatchNumber: z.string().max(80).optional(),
   initialExpiryDate: z.string().optional(),
 });
@@ -110,6 +113,32 @@ export async function inventoryRoutes(server: FastifyInstance): Promise<void> {
         orderBy: { expiryDate: "asc" },
       });
       return { batches };
+    },
+  );
+
+  server.post(
+    "/products/:id/adjust-stock/",
+    { preHandler: [authenticate, requireStoreRole(["OWNER", "INVENTORY"])] },
+    async (request) => {
+      const { id } = request.params as { id: string };
+      const body = z
+        .object({
+          batchId: z.string().min(1).optional(),
+          quantity: z.union([z.number(), z.string()]),
+          reason: z.enum(["EXPIRED", "DAMAGED", "COLD_CHAIN", "AUDIT"]).default("DAMAGED"),
+          notes: z.string().max(200).optional(),
+        })
+        .parse(request.body);
+
+      return adjustProductStockAtomic({
+        storeId: request.tenant!.storeId,
+        productId: id,
+        userId: request.tenant!.userId,
+        batchId: body.batchId,
+        quantity: body.quantity,
+        reason: body.reason,
+        notes: body.notes,
+      });
     },
   );
 

@@ -10,6 +10,7 @@ export interface ExternalCatalogHit {
   brand: string;
   category: string;
   baseUnit: string;
+  imageUrl: string;
 }
 
 export async function lookupOpenFoodFacts(barcode: string): Promise<ExternalCatalogHit | null> {
@@ -30,7 +31,13 @@ export async function lookupOpenFoodFacts(barcode: string): Promise<ExternalCata
 
     const data = (await res.json()) as {
       status?: number;
-      product?: { product_name?: string; brands?: string; categories?: string; quantity?: string };
+      product?: {
+        product_name?: string;
+        brands?: string;
+        categories?: string;
+        image_front_small_url?: string;
+        image_url?: string;
+      };
     };
     if (data.status !== 1 || !data.product?.product_name) return null;
 
@@ -40,6 +47,7 @@ export async function lookupOpenFoodFacts(barcode: string): Promise<ExternalCata
       brand: (data.product.brands ?? "").split(",")[0]?.trim() ?? "",
       category: (data.product.categories ?? "").split(",")[0]?.trim() ?? "",
       baseUnit: "pcs",
+      imageUrl: (data.product.image_front_small_url ?? data.product.image_url ?? "").trim(),
     };
   } catch {
     return null;

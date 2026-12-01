@@ -133,6 +133,9 @@ export function PosBridgeBanner({
           <Radio className="h-3.5 w-3.5" />
           {connected ? "Mobile Sync Live (SSE)" : "Connecting Live Sync..."}
         </span>
+        <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-700">
+          USB / BT Scanner Ready
+        </span>
         <span className="flex items-center gap-1.5 text-slate-600">
           <Smartphone className="h-3.5 w-3.5 text-slate-400" />
           Use PasalOS Android -&gt; Web POS mode to stream barcodes

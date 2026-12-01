@@ -25,6 +25,8 @@ export interface SeedProductSpec {
   isMenuItem?: boolean;
   rackLocation?: string;
   genericComposition?: string;
+  manufacturer?: string;
+  imageUrl?: string;
   batches?: SeedBatchSpec[];
 }
 
@@ -35,6 +37,8 @@ export interface SeedStoreSpec {
   sector: StoreSector;
   phone: string;
   address: string;
+  qrMerchantCode: string;
+  qrProviderLabel: string;
   isSuperadmin?: boolean;
   products: SeedProductSpec[];
   customers: Array<{ name: string; phone: string; balance: string }>;
@@ -68,9 +72,11 @@ export const DEMO_STORES: SeedStoreSpec[] = [
     sector: "PHARMACY",
     phone: "9841001122",
     address: "Maharajgunj, Kathmandu",
+    qrMerchantCode: "NPQR:PASALOS-PHARMA-KTM",
+    qrProviderLabel: "Fonepay / NepalQR",
     products: [
-      { sku: "PH-001", barcode: "8901725121211", name: "Cetamol 500mg Strip (10 Tabs)", category: "Pain & Fever", baseUnit: "strip", costPrice: "18.00", sellingPrice: "25.00", mrp: "28.00", totalStock: "55.00", lowStockThreshold: "10.00", genericComposition: "Paracetamol IP 500mg", rackLocation: "RACK-A1", batches: [{ batchNumber: "CT-EXPIRED", offsetDays: -15, qty: "5.00", cost: "17.00" }, { batchNumber: "CT-NEAR", offsetDays: 20, qty: "15.00", cost: "18.00" }, { batchNumber: "CT-FRESH", offsetDays: 320, qty: "35.00", cost: "18.50" }] },
-      { sku: "PH-002", barcode: "8901725990012", name: "Amoxicillin 500mg Capsule Strip", category: "Antibiotic", baseUnit: "strip", costPrice: "85.00", sellingPrice: "115.00", mrp: "125.00", totalStock: "24.00", lowStockThreshold: "8.00", genericComposition: "Amoxicillin Trihydrate 500mg", rackLocation: "RACK-B3", batches: [{ batchNumber: "AMX-204", offsetDays: 240, qty: "24.00", cost: "85.00" }] },
+      { sku: "PH-001", barcode: "8901725121211", name: "Cetamol 500mg Strip (10 Tabs)", category: "Pain & Fever", baseUnit: "strip", costPrice: "18.00", sellingPrice: "25.00", mrp: "28.00", totalStock: "55.00", lowStockThreshold: "10.00", genericComposition: "Paracetamol IP 500mg", manufacturer: "Nepal Pharmaceuticals Lab", rackLocation: "RACK-A1", batches: [{ batchNumber: "CT-EXPIRED", offsetDays: -15, qty: "5.00", cost: "17.00" }, { batchNumber: "CT-NEAR", offsetDays: 20, qty: "15.00", cost: "18.00" }, { batchNumber: "CT-FRESH", offsetDays: 320, qty: "35.00", cost: "18.50" }] },
+      { sku: "PH-002", barcode: "8901725990012", name: "Amoxicillin 500mg Capsule Strip", category: "Antibiotic", baseUnit: "strip", costPrice: "85.00", sellingPrice: "115.00", mrp: "125.00", totalStock: "24.00", lowStockThreshold: "8.00", genericComposition: "Amoxicillin Trihydrate 500mg", manufacturer: "Deurali-Janta Pharma", rackLocation: "RACK-B3", batches: [{ batchNumber: "AMX-204", offsetDays: 240, qty: "24.00", cost: "85.00" }] },
       { sku: "PH-003", barcode: "8901725114420", name: "Pantoprazole 40mg Gastro Strip", category: "Acidity", baseUnit: "strip", costPrice: "48.00", sellingPrice: "70.00", totalStock: "30.00", lowStockThreshold: "10.00", genericComposition: "Pantoprazole Sodium 40mg", rackLocation: "RACK-A3", batches: [{ batchNumber: "PAN-108", offsetDays: 18, qty: "10.00", cost: "47.00" }, { batchNumber: "PAN-219", offsetDays: 290, qty: "20.00", cost: "48.00" }] },
       { sku: "PH-004", barcode: "8901725330091", name: "Azithromycin 500mg Pack (5 Tabs)", category: "Antibiotic", baseUnit: "strip", costPrice: "92.00", sellingPrice: "125.00", totalStock: "6.00", lowStockThreshold: "10.00", genericComposition: "Azithromycin IP 500mg", rackLocation: "RACK-B4", batches: [{ batchNumber: "AZI-901", offsetDays: 180, qty: "6.00", cost: "92.00" }] },
       { sku: "PH-005", barcode: "8901725772201", name: "ORS Jivan Jal Rehydration Sachet", category: "Electrolytes", baseUnit: "sachet", costPrice: "12.00", sellingPrice: "20.00", totalStock: "80.00", lowStockThreshold: "15.00", genericComposition: "WHO Oral Rehydration Salts", rackLocation: "RACK-C1", batches: [{ batchNumber: "ORS-411", offsetDays: 390, qty: "80.00", cost: "12.00" }] },
@@ -104,6 +110,8 @@ export const DEMO_STORES: SeedStoreSpec[] = [
     sector: "GROCERY",
     phone: "9851099887",
     address: "New Road, Kathmandu",
+    qrMerchantCode: "NPQR:PASALOS-KIRANA-KTH",
+    qrProviderLabel: "eSewa / Fonepay",
     products: [
       { sku: "KR-001", barcode: "8901491101837", name: "Wai Wai Chicken 75g", category: "Noodles & Snacks", costPrice: "18.50", sellingPrice: "25.00", totalStock: "120.00", lowStockThreshold: "20.00" },
       { sku: "KR-002", barcode: "8901499001122", name: "Current 2x Spicy Noodles 100g", category: "Noodles & Snacks", costPrice: "40.00", sellingPrice: "50.00", totalStock: "64.00", lowStockThreshold: "15.00" },
@@ -141,6 +149,8 @@ export const DEMO_STORES: SeedStoreSpec[] = [
     sector: "CAFE",
     phone: "9813445566",
     address: "Thamel, Kathmandu",
+    qrMerchantCode: "NPQR:PASALOS-CAFE-THM",
+    qrProviderLabel: "Fonepay / Khalti",
     products: [
       { sku: "CF-001", barcode: null, name: "Steam Buff Momo (10 pcs)", category: "Kitchen", baseUnit: "plate", costPrice: "95.00", sellingPrice: "180.00", totalStock: "60.00", isMenuItem: true },
       { sku: "CF-002", barcode: null, name: "Jhol Veg Momo (10 pcs)", category: "Kitchen", baseUnit: "plate", costPrice: "75.00", sellingPrice: "160.00", totalStock: "50.00", isMenuItem: true },
@@ -169,6 +179,8 @@ export const DEMO_STORES: SeedStoreSpec[] = [
     sector: "GENERAL",
     phone: "9841000001",
     address: "Mangalbazar, Lalitpur",
+    qrMerchantCode: "NPQR:PASALOS-FLAGSHIP-PTN",
+    qrProviderLabel: "Fonepay / NepalQR",
     isSuperadmin: true,
     products: [
       { sku: "GN-001", barcode: "8901491101837", name: "Wai Wai Chicken 75g", category: "Snacks", costPrice: "18.50", sellingPrice: "25.00", totalStock: "90.00" },

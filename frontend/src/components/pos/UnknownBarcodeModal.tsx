@@ -26,6 +26,7 @@ export function UnknownBarcodeModal({
   const [costPrice, setCostPrice] = useState("0");
   const [sellingPrice, setSellingPrice] = useState("");
   const [initialStock, setInitialStock] = useState("10");
+  const [imageUrl, setImageUrl] = useState(suggestion?.imageUrl || "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -45,6 +46,7 @@ export function UnknownBarcodeModal({
           costPrice,
           sellingPrice,
           totalStock: initialStock,
+          imageUrl: imageUrl.trim(),
         }),
       });
       onCreated(created);
@@ -124,6 +126,13 @@ export function UnknownBarcodeModal({
                 className="h-10 rounded-lg border border-slate-300 px-3 text-slate-900"
               />
             </div>
+
+            <input
+              value={imageUrl}
+              onChange={(e) => setImageUrl(e.target.value)}
+              placeholder="Product Image URL (Optional — saves R2 storage)"
+              className="h-10 w-full rounded-lg border border-slate-300 px-3 text-slate-900 focus:border-teal-600 focus:outline-none"
+            />
 
             {error && <div className="text-rose-600">{error}</div>}
 
