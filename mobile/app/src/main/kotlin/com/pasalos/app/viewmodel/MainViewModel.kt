@@ -39,7 +39,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class PasalOsUiState(
-  val serverUrl: String = AuthStore.DEFAULT_EMULATOR_API_URL,
+  val serverUrl: String = AuthStore.DEFAULT_CLOUD_API_URL,
   val session: AuthSessionDto? = null,
   val activeStore: StoreSummaryDto? = null,
   val workflowMode: MobileWorkflowMode = MobileWorkflowMode.CHECKOUT,

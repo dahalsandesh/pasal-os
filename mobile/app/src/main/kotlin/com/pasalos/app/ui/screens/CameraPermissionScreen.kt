@@ -29,16 +29,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.pasalos.app.R
-import com.pasalos.app.ui.theme.CharcoalSurface
-import com.pasalos.app.ui.theme.EmeraldDim
-import com.pasalos.app.ui.theme.EmeraldLaser
-import com.pasalos.app.ui.theme.ObsidianBg
-import com.pasalos.app.ui.theme.SlateBorder
+import com.pasalos.app.ui.theme.BorderSlate
+import com.pasalos.app.ui.theme.BrandTeal
+import com.pasalos.app.ui.theme.CardSurface
+import com.pasalos.app.ui.theme.SurfaceCanvas
 import com.pasalos.app.ui.theme.TextPrimary
 import com.pasalos.app.ui.theme.TextSecondary
 
@@ -51,7 +51,7 @@ fun CameraPermissionScreen(
   Box(
     modifier = Modifier
       .fillMaxSize()
-      .background(ObsidianBg)
+      .background(SurfaceCanvas)
       .statusBarsPadding()
       .navigationBarsPadding()
       .padding(24.dp),
@@ -65,10 +65,15 @@ fun CameraPermissionScreen(
       Image(
         painter = painterResource(id = R.drawable.ic_lumascan_logo),
         contentDescription = "PasalOS Scanner",
-        modifier = Modifier.size(88.dp),
+        modifier = Modifier.size(84.dp),
       )
 
-      Text("PasalOS Vision Scanner", style = MaterialTheme.typography.headlineMedium, color = TextPrimary, textAlign = TextAlign.Center)
+      Text(
+        "PasalOS Vision Scanner",
+        style = MaterialTheme.typography.headlineMedium,
+        color = TextPrimary,
+        textAlign = TextAlign.Center,
+      )
       Text(
         "Grant Camera access to scan retail barcodes for Mobile Checkout, Stock-In, and live Web POS sync.",
         style = MaterialTheme.typography.bodyMedium,
@@ -78,12 +83,12 @@ fun CameraPermissionScreen(
 
       Surface(
         modifier = Modifier.fillMaxWidth(),
-        color = CharcoalSurface,
+        color = CardSurface,
         shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, SlateBorder),
+        border = BorderStroke(1.dp, BorderSlate),
       ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-          FeatureItem("LumaScan Optical Core", "Y-plane grayscale rescue + multi-frame consensus")
+          FeatureItem("LumaScan Optical Core", "Y-plane grayscale rescue and multi-frame consensus")
           FeatureItem("Three Retail Workflows", "Mobile Billing, Stock-In, and Web POS Bridge")
         }
       }
@@ -94,11 +99,12 @@ fun CameraPermissionScreen(
         Button(
           onClick = onOpenAppSettings,
           modifier = Modifier.fillMaxWidth().height(50.dp),
-          colors = ButtonDefaults.buttonColors(containerColor = EmeraldLaser, contentColor = ObsidianBg),
+          shape = RoundedCornerShape(12.dp),
+          colors = ButtonDefaults.buttonColors(containerColor = BrandTeal, contentColor = Color.White),
         ) {
           Icon(Icons.Rounded.Settings, null)
           Spacer(modifier = Modifier.size(8.dp))
-          Text("Open Android Settings", fontWeight = FontWeight.Bold)
+          Text("Open Android Settings", fontWeight = FontWeight.SemiBold)
         }
         OutlinedButton(onClick = onRequestPermission, modifier = Modifier.fillMaxWidth()) {
           Text("Retry Prompt", color = TextSecondary)
@@ -107,11 +113,12 @@ fun CameraPermissionScreen(
         Button(
           onClick = onRequestPermission,
           modifier = Modifier.fillMaxWidth().height(50.dp),
-          colors = ButtonDefaults.buttonColors(containerColor = EmeraldLaser, contentColor = ObsidianBg),
+          shape = RoundedCornerShape(12.dp),
+          colors = ButtonDefaults.buttonColors(containerColor = BrandTeal, contentColor = Color.White),
         ) {
           Icon(Icons.Rounded.CameraAlt, null)
           Spacer(modifier = Modifier.size(8.dp))
-          Text("Enable Camera Scanner", fontWeight = FontWeight.Bold)
+          Text("Enable Camera Scanner", fontWeight = FontWeight.SemiBold)
         }
       }
     }
@@ -121,7 +128,7 @@ fun CameraPermissionScreen(
 @Composable
 private fun FeatureItem(title: String, detail: String) {
   Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-    Box(modifier = Modifier.size(width = 6.dp, height = 26.dp).background(EmeraldLaser, RoundedCornerShape(4.dp)))
+    Box(modifier = Modifier.size(width = 5.dp, height = 26.dp).background(BrandTeal, RoundedCornerShape(4.dp)))
     Column {
       Text(title, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
       Text(detail, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)

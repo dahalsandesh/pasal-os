@@ -13,8 +13,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.FlashOn
-import androidx.compose.material.icons.rounded.Logout
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Button
@@ -38,11 +38,14 @@ import com.pasalos.app.ui.components.ReticleOverlay
 import com.pasalos.app.ui.components.StockInModalDialog
 import com.pasalos.app.ui.components.WebBridgeBottomPanel
 import com.pasalos.app.ui.theme.AmberPulse
-import com.pasalos.app.ui.theme.CharcoalSurface
+import com.pasalos.app.ui.theme.BorderSlate
+import com.pasalos.app.ui.theme.BrandTeal
+import com.pasalos.app.ui.theme.CardSurface
 import com.pasalos.app.ui.theme.CrimsonAlert
-import com.pasalos.app.ui.theme.EmeraldLaser
-import com.pasalos.app.ui.theme.ObsidianBg
-import com.pasalos.app.ui.theme.SlateBorder
+import com.pasalos.app.ui.theme.MutedSurface
+import com.pasalos.app.ui.theme.OverlayDark
+import com.pasalos.app.ui.theme.ScanEmerald
+import com.pasalos.app.ui.theme.SurfaceCanvas
 import com.pasalos.app.ui.theme.TextPrimary
 import com.pasalos.app.ui.theme.TextSecondary
 import com.pasalos.app.viewmodel.MainViewModel
@@ -64,12 +67,12 @@ fun ScannerWorkspaceScreen(
   Column(
     modifier = Modifier
       .fillMaxSize()
-      .background(ObsidianBg)
+      .background(SurfaceCanvas)
       .navigationBarsPadding(),
   ) {
-    Surface(color = CharcoalSurface, border = BorderStroke(1.dp, SlateBorder)) {
+    Surface(color = CardSurface, border = BorderStroke(1.dp, BorderSlate)) {
       Column(
-        modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
+        modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 14.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         Row(
@@ -81,20 +84,21 @@ fun ScannerWorkspaceScreen(
             Text(storeName, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1)
             Text(
               "${state.activeStore?.sector ?: ""} • ${state.activeStore?.role ?: ""}",
-              color = EmeraldLaser,
+              color = BrandTeal,
+              fontWeight = FontWeight.Medium,
               fontSize = 11.sp,
             )
           }
           Row(verticalAlignment = Alignment.CenterVertically) {
             Surface(
               onClick = viewModel::cycleFlashMode,
-              color = ObsidianBg,
+              color = MutedSurface,
               shape = RoundedCornerShape(8.dp),
-              border = BorderStroke(1.dp, SlateBorder),
+              border = BorderStroke(1.dp, BorderSlate),
             ) {
               Row(modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.FlashOn, null, tint = if (state.telemetry.autoTorchActive) AmberPulse else TextSecondary)
-                Text(state.flashMode.label, color = TextPrimary, fontSize = 11.sp)
+                Text(state.flashMode.label, color = TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.Medium)
               }
             }
             IconButton(onClick = viewModel::toggleHoldMode) {
@@ -105,7 +109,7 @@ fun ScannerWorkspaceScreen(
               )
             }
             IconButton(onClick = viewModel::signOut) {
-              Icon(Icons.Rounded.Logout, contentDescription = "Sign Out", tint = TextSecondary)
+              Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = "Sign Out", tint = TextSecondary)
             }
           }
         }
@@ -116,16 +120,16 @@ fun ScannerWorkspaceScreen(
             Surface(
               onClick = { viewModel.setWorkflowMode(mode) },
               modifier = Modifier.weight(1f),
-              color = if (selected) EmeraldLaser else ObsidianBg,
+              color = if (selected) BrandTeal else MutedSurface,
               shape = RoundedCornerShape(10.dp),
-              border = BorderStroke(1.dp, if (selected) EmeraldLaser else SlateBorder),
+              border = BorderStroke(1.dp, if (selected) BrandTeal else BorderSlate),
             ) {
-              Box(modifier = Modifier.padding(vertical = 7.dp), contentAlignment = Alignment.Center) {
+              Box(modifier = Modifier.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
                 Text(
                   mode.label,
-                  color = if (selected) ObsidianBg else TextSecondary,
+                  color = if (selected) Color.White else TextSecondary,
                   fontSize = 12.sp,
-                  fontWeight = FontWeight.Bold,
+                  fontWeight = FontWeight.SemiBold,
                 )
               }
             }
@@ -170,13 +174,13 @@ fun ScannerWorkspaceScreen(
 
       if (state.isCameraStandby) {
         Box(
-          modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.72f)),
+          modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.65f)),
           contentAlignment = Alignment.Center,
         ) {
           Button(
             onClick = viewModel::wakeCamera,
-            colors = ButtonDefaults.buttonColors(containerColor = EmeraldLaser, contentColor = ObsidianBg),
-          ) { Text("Camera Standby — Tap to Scan", fontWeight = FontWeight.Bold) }
+            colors = ButtonDefaults.buttonColors(containerColor = BrandTeal, contentColor = Color.White),
+          ) { Text("Camera Standby — Tap to Scan", fontWeight = FontWeight.SemiBold) }
         }
       }
 
@@ -186,18 +190,18 @@ fun ScannerWorkspaceScreen(
         verticalArrangement = Arrangement.spacedBy(4.dp),
       ) {
         state.scanQualityHint?.let { hint ->
-          Surface(color = CharcoalSurface.copy(alpha = 0.9f), shape = RoundedCornerShape(10.dp)) {
-            Text(hint, color = AmberPulse, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+          Surface(color = OverlayDark, shape = RoundedCornerShape(10.dp)) {
+            Text(hint, color = Color(0xFFFCD34D), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
           }
         }
         state.errorBanner?.let { err ->
-          Surface(color = CharcoalSurface, shape = RoundedCornerShape(10.dp)) {
-            Text(err, color = CrimsonAlert, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+          Surface(color = CrimsonAlert, shape = RoundedCornerShape(10.dp)) {
+            Text(err, color = Color.White, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
           }
         }
         state.statusBanner?.let { msg ->
-          Surface(color = CharcoalSurface, shape = RoundedCornerShape(10.dp)) {
-            Text(msg, color = EmeraldLaser, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+          Surface(color = OverlayDark, shape = RoundedCornerShape(10.dp)) {
+            Text(msg, color = ScanEmerald, fontSize = 11.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
           }
         }
       }
@@ -217,8 +221,8 @@ fun ScannerWorkspaceScreen(
       )
       MobileWorkflowMode.STOCK_IN -> Surface(
         modifier = Modifier.fillMaxWidth(),
-        color = CharcoalSurface,
-        border = BorderStroke(1.dp, SlateBorder),
+        color = CardSurface,
+        border = BorderStroke(1.dp, BorderSlate),
       ) {
         Text(
           text = state.lastScannedText?.let { "Stock-In Ready • Last: $it" } ?: "Aim camera at product barcode to log Stock-In",

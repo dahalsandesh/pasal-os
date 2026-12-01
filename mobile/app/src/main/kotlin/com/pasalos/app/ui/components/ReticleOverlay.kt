@@ -33,8 +33,7 @@ import com.pasalos.app.model.BarcodeFormatMode
 import com.pasalos.app.model.FocusRingState
 import com.pasalos.app.scanner.NormalizedRect
 import com.pasalos.app.ui.theme.AmberPulse
-import com.pasalos.app.ui.theme.EmeraldLaser
-import com.pasalos.app.ui.theme.TextPrimary
+import com.pasalos.app.ui.theme.ScanEmerald
 import kotlinx.coroutines.delay
 
 @Composable
@@ -66,7 +65,7 @@ fun ReticleOverlay(
   }
 
   val bracketColor by animateColorAsState(
-    targetValue = if (isScanFlashing || isHoldLocked) EmeraldLaser else TextPrimary.copy(alpha = 0.92f),
+    targetValue = if (isScanFlashing || isHoldLocked) ScanEmerald else Color.White.copy(alpha = 0.92f),
     animationSpec = tween(160),
     label = "bracketColor",
   )
@@ -95,7 +94,7 @@ fun ReticleOverlay(
     val roiHeight = bottom - top
     val cornerRadiusPx = 18.dp.toPx()
 
-    drawRect(color = Color(0x9A080A0D))
+    drawRect(color = Color(0x880F172A))
     drawRoundRect(
       color = Color.Transparent,
       topLeft = Offset(left, top),
@@ -106,7 +105,7 @@ fun ReticleOverlay(
 
     if (isScanFlashing) {
       drawRoundRect(
-        color = EmeraldLaser.copy(alpha = 0.16f),
+        color = ScanEmerald.copy(alpha = 0.16f),
         topLeft = Offset(left, top),
         size = Size(roiWidth, roiHeight),
         cornerRadius = CornerRadius(cornerRadiusPx, cornerRadiusPx),
@@ -114,7 +113,7 @@ fun ReticleOverlay(
     }
 
     val bracketLen = 28.dp.toPx()
-    val strokePx = if (isScanFlashing) 4.dp.toPx() else 3.2.dp.toPx()
+    val strokePx = if (isScanFlashing) 4.dp.toPx() else 3.dp.toPx()
     val r = 14.dp.toPx()
     val brackets = Path().apply {
       moveTo(left, top + bracketLen); lineTo(left, top + r); quadraticTo(left, top, left + r, top); lineTo(left + bracketLen, top)
@@ -128,7 +127,7 @@ fun ReticleOverlay(
       val laserY = top + roiHeight * sweepFraction
       val beamInset = 14.dp.toPx()
       val beamBrush = Brush.horizontalGradient(
-        colors = listOf(Color.Transparent, EmeraldLaser.copy(alpha = 0.92f), Color(0xFFC8FFE3), EmeraldLaser.copy(alpha = 0.92f), Color.Transparent),
+        colors = listOf(Color.Transparent, ScanEmerald.copy(alpha = 0.9f), Color(0xFFD1FAE5), ScanEmerald.copy(alpha = 0.9f), Color.Transparent),
         startX = left + beamInset,
         endX = right - beamInset,
       )

@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -36,11 +37,11 @@ import com.pasalos.app.model.BarcodeLookupDto
 import com.pasalos.app.model.MobileCartItem
 import com.pasalos.app.model.ScanSessionDto
 import com.pasalos.app.model.SupplierDto
-import com.pasalos.app.ui.theme.CharcoalSurface
-import com.pasalos.app.ui.theme.EmeraldLaser
-import com.pasalos.app.ui.theme.ObsidianBg
-import com.pasalos.app.ui.theme.SlateBorder
-import com.pasalos.app.ui.theme.SlateCard
+import com.pasalos.app.ui.theme.BorderSlate
+import com.pasalos.app.ui.theme.BrandTeal
+import com.pasalos.app.ui.theme.BrandTealSoft
+import com.pasalos.app.ui.theme.CardSurface
+import com.pasalos.app.ui.theme.MutedSurface
 import com.pasalos.app.ui.theme.TextPrimary
 import com.pasalos.app.ui.theme.TextSecondary
 
@@ -56,14 +57,14 @@ fun CheckoutBottomPanel(
   val total = cart.sumOf { (it.product.sellingPrice.toDoubleOrNull() ?: 0.0) * it.quantity }
   Surface(
     modifier = Modifier.fillMaxWidth(),
-    color = CharcoalSurface,
+    color = CardSurface,
     shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp),
-    border = BorderStroke(1.dp, SlateBorder),
+    border = BorderStroke(1.dp, BorderSlate),
   ) {
     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
       Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text("Mobile Cart (${cart.sumOf { it.quantity }})", color = TextPrimary, fontWeight = FontWeight.Bold)
-        Text("NPR ${"%.2f".format(total)}", color = EmeraldLaser, fontWeight = FontWeight.Bold)
+        Text("NPR ${"%.2f".format(total)}", color = BrandTeal, fontWeight = FontWeight.Bold)
       }
       if (cart.isEmpty()) {
         Text("Scan product barcodes to add items to bill", color = TextSecondary, fontSize = 12.sp)
@@ -85,7 +86,7 @@ fun CheckoutBottomPanel(
                 }
                 Text("${line.quantity}", color = TextPrimary, fontWeight = FontWeight.Bold)
                 IconButton(onClick = { onChangeQty(line.product.id, 1) }) {
-                  Icon(Icons.Rounded.Add, null, tint = EmeraldLaser)
+                  Icon(Icons.Rounded.Add, null, tint = BrandTeal)
                 }
               }
             }
@@ -95,12 +96,12 @@ fun CheckoutBottomPanel(
           Button(
             onClick = { onCheckout("CASH") },
             modifier = Modifier.weight(1f),
-            colors = ButtonDefaults.buttonColors(containerColor = EmeraldLaser, contentColor = ObsidianBg),
-          ) { Text("Cash Checkout", fontWeight = FontWeight.Bold) }
+            colors = ButtonDefaults.buttonColors(containerColor = BrandTeal, contentColor = Color.White),
+          ) { Text("Cash Checkout", fontWeight = FontWeight.SemiBold) }
           OutlinedButton(
             onClick = { onCheckout("QR_DIGITAL") },
             modifier = Modifier.weight(1f),
-            border = BorderStroke(1.dp, SlateBorder),
+            border = BorderStroke(1.dp, BorderSlate),
           ) { Text("QR / Fonepay", color = TextPrimary) }
         }
       }
@@ -120,9 +121,9 @@ fun WebBridgeBottomPanel(
 ) {
   Surface(
     modifier = Modifier.fillMaxWidth(),
-    color = CharcoalSurface,
+    color = CardSurface,
     shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp),
-    border = BorderStroke(1.dp, SlateBorder),
+    border = BorderStroke(1.dp, BorderSlate),
   ) {
     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
       Text("Stream to Active Web POS", color = TextPrimary, fontWeight = FontWeight.Bold)
@@ -133,22 +134,22 @@ fun WebBridgeBottomPanel(
           val active = session.id == selectedSessionId
           Surface(
             onClick = { onSelectSession(session.id) },
-            color = if (active) EmeraldLaser.copy(alpha = 0.14f) else SlateCard,
+            color = if (active) BrandTealSoft else MutedSurface,
             shape = RoundedCornerShape(10.dp),
-            border = BorderStroke(1.dp, if (active) EmeraldLaser else SlateBorder),
+            border = BorderStroke(1.dp, if (active) BrandTeal else BorderSlate),
           ) {
             Row(
-              modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+              modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
               horizontalArrangement = Arrangement.SpaceBetween,
             ) {
               Text(session.label, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-              Text(if (active) "CONNECTED" else "Select", color = if (active) EmeraldLaser else TextSecondary, fontSize = 11.sp)
+              Text(if (active) "CONNECTED" else "Select", color = if (active) BrandTeal else TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             }
           }
         }
       }
       if (!lastScanned.isNullOrBlank()) {
-        Text("Last Scan: $lastScanned", color = EmeraldLaser, fontSize = 12.sp)
+        Text("Last Scan: $lastScanned", color = BrandTeal, fontSize = 12.sp, fontWeight = FontWeight.Medium)
       }
     }
   }
@@ -183,15 +184,15 @@ fun StockInModalDialog(
 
   AlertDialog(
     onDismissRequest = onDismiss,
-    containerColor = CharcoalSurface,
-    title = { Text("Stock-In: ${lookup.barcode}", color = TextPrimary, fontSize = 16.sp) },
+    containerColor = CardSurface,
+    title = { Text("Stock-In: ${lookup.barcode}", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold) },
     text = {
       Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (lookup.product == null) {
           OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Product Name") })
           OutlinedTextField(value = selling, onValueChange = { selling = it }, label = { Text("Selling Price (NPR)") })
         } else {
-          Text(lookup.product.name, color = EmeraldLaser, fontWeight = FontWeight.Bold)
+          Text(lookup.product.name, color = BrandTeal, fontWeight = FontWeight.Bold)
         }
         OutlinedTextField(value = qty, onValueChange = { qty = it }, label = { Text("Quantity Received") })
         OutlinedTextField(value = cost, onValueChange = { cost = it }, label = { Text("Unit Cost (NPR)") })
@@ -214,8 +215,8 @@ fun StockInModalDialog(
             expiry.ifBlank { null },
           )
         },
-        colors = ButtonDefaults.buttonColors(containerColor = EmeraldLaser, contentColor = ObsidianBg),
-      ) { Text("Save Stock-In", fontWeight = FontWeight.Bold) }
+        colors = ButtonDefaults.buttonColors(containerColor = BrandTeal, contentColor = Color.White),
+      ) { Text("Save Stock-In", fontWeight = FontWeight.SemiBold) }
     },
     dismissButton = {
       OutlinedButton(onClick = onDismiss) { Text("Cancel", color = TextSecondary) }

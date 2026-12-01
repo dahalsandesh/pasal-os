@@ -1,16 +1,16 @@
-name: Deploy Frontend to Cloudflare Pages
+name: Deploy Frontend to Cloudflare Workers
 
 on:
   push:
     branches: [main]
     paths:
       - 'frontend/**'
-      - 'infra/cloudflare/**'
+      - 'wrangler.toml'
   workflow_dispatch:
 
 jobs:
-  deploy-cloudflare-pages:
-    name: Build Static Export & Publish to Cloudflare Pages
+  deploy-cloudflare-workers:
+    name: Build Static Export & Deploy via Wrangler
     runs-on: ubuntu-latest
     environment: production
     steps:
@@ -26,7 +26,7 @@ jobs:
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           else
             echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "Skipping Cloudflare auto-publish: add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets if you want GitHub-triggered publishes."
+            echo "Skipping GitHub-triggered Wrangler deploy: set CLOUDFLARE_API_TOKEN & CLOUDFLARE_ACCOUNT_ID secrets if not relying solely on Cloudflare Workers Builds."
           fi
 
       - uses: actions/setup-node@v7
@@ -36,20 +36,20 @@ jobs:
           cache: 'npm'
           cache-dependency-path: frontend/package-lock.json
 
-      - name: Build static Cloudflare Pages bundle
+      - name: Build static Cloudflare bundle
         if: steps.check_creds.outputs.enabled == 'true'
         working-directory: frontend
         env:
           BUILD_TARGET: cloudflare
-          NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1' }}
+          NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL || 'https://pasal-os.onrender.com/api/v1' }}
         run: |
           npm ci
           npm run build
 
-      - name: Publish to Cloudflare Pages
+      - name: Deploy Static Assets to Cloudflare Workers
         if: steps.check_creds.outputs.enabled == 'true'
         uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy frontend/out --project-name=${{ vars.CLOUDFLARE_PROJECT_NAME || 'pasalos-web' }}
+          command: deploy

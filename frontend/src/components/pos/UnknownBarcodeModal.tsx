@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * Quick-add modal displayed when a scanned barcode does not yet exist in the store,
- * pre-filling GS1 origin country and shared GlobalBarcodeCatalog / Open Food Facts hits.
+ * Clean inline modal prompting quick item registration when a scanned barcode is missing
+ * from store inventory, pre-filling GS1 origin and community catalog hits.
  */
 import { PackagePlus, X } from "lucide-react";
 import { useState } from "react";
@@ -56,29 +56,29 @@ export function UnknownBarcodeModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-      <div className="w-full max-w-md rounded-2xl border border-[#2b3444] bg-[#161b22] p-5 shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
         <div className="mb-3 flex items-center justify-between">
-          <div className="flex items-center gap-2 text-sm font-bold text-white">
-            <PackagePlus className="h-4 w-4 text-emerald-400" />
-            New Barcode Scanned
+          <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
+            <PackagePlus className="h-4 w-4 text-teal-700" />
+            Unregistered Barcode
           </div>
-          <button type="button" onClick={onClose} className="text-[#9aa5b5] hover:text-white">
+          <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-700">
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="mb-3 rounded-xl bg-[#1d232d] p-3 text-xs">
-          <div className="font-mono font-bold text-emerald-300">{lookup.barcode}</div>
-          <div className="mt-1 text-[#9aa5b5]">
-            GS1 Origin: <span className="text-white">{lookup.gs1OriginCountry}</span> • Source:{" "}
-            <span className="text-white">{lookup.source}</span>
+        <div className="mb-4 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
+          <div className="font-mono font-bold text-teal-800">{lookup.barcode}</div>
+          <div className="mt-1 text-slate-500">
+            GS1 Origin: <span className="font-medium text-slate-800">{lookup.gs1OriginCountry}</span>{" "}
+            | Source: <span className="font-medium text-slate-800">{lookup.source}</span>
           </div>
         </div>
 
         {!canEditInventory ? (
-          <p className="text-xs text-amber-300">
-            This item is not in store stock. Ask an Owner or Inventory staff to add it first.
+          <p className="text-xs text-amber-700">
+            This item is not yet in inventory. Ask an Owner or Inventory staff member to add it.
           </p>
         ) : (
           <form onSubmit={handleSave} className="space-y-3 text-xs">
@@ -87,15 +87,15 @@ export function UnknownBarcodeModal({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Product Name"
-              className="w-full rounded-xl border border-[#2b3444] bg-[#1d232d] px-3 py-2 text-white"
+              className="h-10 w-full rounded-lg border border-slate-300 px-3 text-slate-900 focus:border-teal-600 focus:outline-none"
             />
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2.5">
               <input
                 required
                 value={sku}
                 onChange={(e) => setSku(e.target.value)}
                 placeholder="SKU"
-                className="rounded-xl border border-[#2b3444] bg-[#1d232d] px-3 py-2 text-white"
+                className="h-10 rounded-lg border border-slate-300 px-3 text-slate-900"
               />
               <input
                 required
@@ -104,7 +104,7 @@ export function UnknownBarcodeModal({
                 value={initialStock}
                 onChange={(e) => setInitialStock(e.target.value)}
                 placeholder="Opening Qty"
-                className="rounded-xl border border-[#2b3444] bg-[#1d232d] px-3 py-2 text-white"
+                className="h-10 rounded-lg border border-slate-300 px-3 text-slate-900"
               />
               <input
                 type="number"
@@ -112,7 +112,7 @@ export function UnknownBarcodeModal({
                 value={costPrice}
                 onChange={(e) => setCostPrice(e.target.value)}
                 placeholder="Cost (NPR)"
-                className="rounded-xl border border-[#2b3444] bg-[#1d232d] px-3 py-2 text-white"
+                className="h-10 rounded-lg border border-slate-300 px-3 text-slate-900"
               />
               <input
                 required
@@ -121,18 +121,18 @@ export function UnknownBarcodeModal({
                 value={sellingPrice}
                 onChange={(e) => setSellingPrice(e.target.value)}
                 placeholder="Selling Price (NPR)"
-                className="rounded-xl border border-[#2b3444] bg-[#1d232d] px-3 py-2 text-white"
+                className="h-10 rounded-lg border border-slate-300 px-3 text-slate-900"
               />
             </div>
 
-            {error && <div className="text-rose-400">{error}</div>}
+            {error && <div className="text-rose-600">{error}</div>}
 
             <button
               type="submit"
               disabled={saving}
-              className="w-full rounded-xl bg-emerald-500 py-2.5 font-bold text-black hover:bg-emerald-400 disabled:opacity-50"
+              className="h-10 w-full rounded-lg bg-teal-700 font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
             >
-              {saving ? "Saving..." : "Save Product & Add to Cart"}
+              {saving ? "Saving..." : "Save & Add to Active Bill"}
             </button>
           </form>
         )}

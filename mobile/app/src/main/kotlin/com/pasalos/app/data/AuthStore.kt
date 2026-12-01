@@ -23,7 +23,7 @@ class AuthStore(private val context: Context) {
   private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
   val serverBaseUrlFlow: Flow<String> = context.pasalDataStore.data.map { prefs ->
-    prefs[KEY_SERVER_URL] ?: DEFAULT_EMULATOR_API_URL
+    prefs[KEY_SERVER_URL] ?: DEFAULT_CLOUD_API_URL
   }
 
   val sessionFlow: Flow<AuthSessionDto?> = context.pasalDataStore.data.map { prefs ->
@@ -97,6 +97,7 @@ class AuthStore(private val context: Context) {
   }
 
   companion object {
+    const val DEFAULT_CLOUD_API_URL = "https://pasal-os.onrender.com/api/v1"
     const val DEFAULT_EMULATOR_API_URL = "http://10.0.2.2:4000/api/v1"
     private val KEY_SERVER_URL = stringPreferencesKey("server_url")
     private val KEY_ACCESS_TOKEN = stringPreferencesKey("access_token")

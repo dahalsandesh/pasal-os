@@ -1,34 +1,33 @@
 package com.pasalos.app.ui.theme
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 
-private val PasalDarkScheme = darkColorScheme(
-  primary = EmeraldLaser,
-  onPrimary = ObsidianBg,
-  primaryContainer = EmeraldDim,
-  onPrimaryContainer = EmeraldLaser,
-  secondary = AmberPulse,
-  onSecondary = ObsidianBg,
-  secondaryContainer = AmberDim,
-  onSecondaryContainer = AmberPulse,
-  tertiary = CyanInfo,
-  background = ObsidianBg,
+private val PasalLightScheme = lightColorScheme(
+  primary = BrandTeal,
+  onPrimary = Color.White,
+  primaryContainer = BrandTealSoft,
+  onPrimaryContainer = BrandTeal,
+  secondary = ScanEmerald,
+  onSecondary = Color.White,
+  tertiary = AmberPulse,
+  background = SurfaceCanvas,
   onBackground = TextPrimary,
-  surface = CharcoalSurface,
+  surface = CardSurface,
   onSurface = TextPrimary,
-  surfaceVariant = SlateCard,
+  surfaceVariant = MutedSurface,
   onSurfaceVariant = TextSecondary,
-  outline = SlateBorder,
+  outline = BorderSlate,
   error = CrimsonAlert,
-  onError = TextPrimary,
+  onError = Color.White,
 )
 
 @Composable
 fun PasalOsTheme(content: @Composable () -> Unit) {
   MaterialTheme(
-    colorScheme = PasalDarkScheme,
+    colorScheme = PasalLightScheme,
     typography = PasalTypography,
     content = content,
   )

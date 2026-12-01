@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * Right-hand POS billing cart & checkout panel handling quantities, discounts,
- * Cash / QR / Customer Udharo / Split tenders, and estimate slip completion.
+ * Right-hand POS billing checkout drawer managing item quantities, discounts,
+ * payment methods (Cash, Fonepay/QR, Udharo, Split), and invoice submission.
  */
 import { CheckCircle2, Minus, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
@@ -66,14 +66,14 @@ export function PosCartPanel({
   };
 
   return (
-    <div className="flex flex-col rounded-2xl border border-[#2b3444] bg-[#161b22] p-4">
-      <div className="mb-3 flex items-center justify-between border-b border-[#2b3444] pb-2">
-        <h2 className="text-sm font-bold text-white">Active Bill ({lines.length} items)</h2>
+    <div className="flex flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+      <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-3">
+        <h2 className="text-sm font-bold text-slate-900">Active Bill ({lines.length} items)</h2>
         {lines.length > 0 && (
           <button
             type="button"
             onClick={onClear}
-            className="flex items-center gap-1 text-xs text-rose-400 hover:text-rose-300"
+            className="flex items-center gap-1 text-xs font-medium text-rose-600 hover:text-rose-700"
           >
             <Trash2 className="h-3.5 w-3.5" />
             Clear
@@ -83,18 +83,18 @@ export function PosCartPanel({
 
       <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
         {lines.length === 0 ? (
-          <p className="py-8 text-center text-xs text-[#9aa5b5]">
-            Scan barcode or tap an item to start billing.
+          <p className="py-10 text-center text-xs text-slate-400">
+            Scan a product barcode or tap an item card to build an invoice.
           </p>
         ) : (
           lines.map((line) => (
             <div
               key={line.productId}
-              className="flex items-center justify-between gap-2 rounded-xl bg-[#1d232d] px-3 py-2 text-xs"
+              className="flex items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2 text-xs"
             >
               <div className="min-w-0 flex-1">
-                <div className="truncate font-semibold text-white">{line.name}</div>
-                <div className="text-[11px] text-[#9aa5b5]">
+                <div className="truncate font-semibold text-slate-900">{line.name}</div>
+                <div className="text-[11px] text-slate-500">
                   NPR {line.sellingPrice.toFixed(2)} / {line.baseUnit}
                 </div>
               </div>
@@ -102,22 +102,22 @@ export function PosCartPanel({
                 <button
                   type="button"
                   onClick={() => onChangeQty(line.productId, -1)}
-                  className="rounded-lg bg-[#161b22] p-1 text-white hover:bg-slate-800"
+                  className="flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
                 >
-                  <Minus className="h-3.5 w-3.5" />
+                  <Minus className="h-3 w-3" />
                 </button>
-                <span className="w-7 text-center font-mono font-bold text-white">
+                <span className="w-7 text-center font-mono font-bold text-slate-900">
                   {line.quantity}
                 </span>
                 <button
                   type="button"
                   onClick={() => onChangeQty(line.productId, 1)}
-                  className="rounded-lg bg-[#161b22] p-1 text-white hover:bg-slate-800"
+                  className="flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
                 >
-                  <Plus className="h-3.5 w-3.5" />
+                  <Plus className="h-3 w-3" />
                 </button>
               </div>
-              <div className="w-20 text-right font-mono font-bold text-emerald-400">
+              <div className="w-20 text-right font-mono font-bold text-teal-700">
                 {(line.sellingPrice * line.quantity).toFixed(2)}
               </div>
             </div>
@@ -125,25 +125,25 @@ export function PosCartPanel({
         )}
       </div>
 
-      <div className="mt-4 space-y-3 border-t border-[#2b3444] pt-3 text-xs">
-        <div className="grid grid-cols-2 gap-2">
+      <div className="mt-4 space-y-3 border-t border-slate-100 pt-4 text-xs">
+        <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="mb-1 block text-[11px] text-[#9aa5b5]">Discount (NPR)</label>
+            <label className="mb-1 block text-[11px] font-medium text-slate-600">Discount (NPR)</label>
             <input
               type="number"
               min="0"
               step="1"
               value={discount}
               onChange={(e) => setDiscount(e.target.value)}
-              className="w-full rounded-lg border border-[#2b3444] bg-[#1d232d] px-2.5 py-1.5 font-mono text-white"
+              className="h-9 w-full rounded-lg border border-slate-300 px-2.5 font-mono text-slate-900 focus:border-teal-600 focus:outline-none"
             />
           </div>
           <div>
-            <label className="mb-1 block text-[11px] text-[#9aa5b5]">Customer (Optional)</label>
+            <label className="mb-1 block text-[11px] font-medium text-slate-600">Customer (Optional)</label>
             <select
               value={customerId}
               onChange={(e) => setCustomerId(e.target.value)}
-              className="w-full rounded-lg border border-[#2b3444] bg-[#1d232d] px-2 py-1.5 text-white"
+              className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-slate-900 focus:border-teal-600 focus:outline-none"
             >
               <option value="">Walk-in Customer</option>
               {customers.map((c) => (
@@ -161,10 +161,10 @@ export function PosCartPanel({
               key={method}
               type="button"
               onClick={() => setPaymentMethod(method)}
-              className={`rounded-lg py-1.5 text-[11px] font-bold transition ${
+              className={`h-9 rounded-lg text-[11px] font-semibold transition ${
                 paymentMethod === method
-                  ? "bg-emerald-500 text-black"
-                  : "border border-[#2b3444] bg-[#1d232d] text-[#9aa5b5]"
+                  ? "bg-teal-700 text-white"
+                  : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
               }`}
             >
               {method === "QR_DIGITAL" ? "Fonepay/QR" : method === "CREDIT_UDHARO" ? "Udharo" : method}
@@ -173,14 +173,14 @@ export function PosCartPanel({
         </div>
 
         {paymentMethod === "SPLIT" && (
-          <div className="grid grid-cols-3 gap-2 rounded-xl bg-[#1d232d] p-2">
+          <div className="grid grid-cols-3 gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2.5">
             <input
               type="number"
               min="0"
               value={splitCash}
               onChange={(e) => setSplitCash(e.target.value)}
               placeholder="Cash"
-              className="rounded-lg border border-[#2b3444] bg-[#161b22] px-2 py-1 text-white"
+              className="h-8 rounded-md border border-slate-300 bg-white px-2 text-slate-900"
             />
             <input
               type="number"
@@ -188,24 +188,24 @@ export function PosCartPanel({
               value={splitDigital}
               onChange={(e) => setSplitDigital(e.target.value)}
               placeholder="QR"
-              className="rounded-lg border border-[#2b3444] bg-[#161b22] px-2 py-1 text-white"
+              className="h-8 rounded-md border border-slate-300 bg-white px-2 text-slate-900"
             />
-            <div className="flex items-center justify-end font-mono text-amber-300">
+            <div className="flex items-center justify-end font-mono font-semibold text-amber-700">
               Due: {splitRemaining.toFixed(0)}
             </div>
           </div>
         )}
 
-        <div className="flex items-center justify-between text-base font-bold text-white">
+        <div className="flex items-center justify-between pt-1 text-base font-bold text-slate-900">
           <span>Grand Total</span>
-          <span className="font-mono text-emerald-400">NPR {totals.totalDisplay}</span>
+          <span className="font-mono text-teal-800">NPR {totals.totalDisplay}</span>
         </div>
 
         <button
           type="button"
           disabled={submitting || lines.length === 0}
           onClick={handleComplete}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 py-3 text-sm font-bold text-black hover:bg-emerald-400 disabled:opacity-50"
+          className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-teal-700 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
         >
           <CheckCircle2 className="h-4 w-4" />
           {submitting ? "Processing..." : "Complete Sale & Print Estimate"}

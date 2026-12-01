@@ -1,10 +1,9 @@
 "use client";
 
 /**
- * Primary Web POS billing counter orchestrating live SSE phone scans, USB scanner input,
- * Cafe table tabs, cart settlement, and print-ready thermal estimate slips.
+ * Primary Web POS workspace pairing USB scanner / search grid with live SSE phone sync,
+ * Cafe table tabs, responsive checkout cart, and Toast alerts.
  */
-import { AlertTriangle } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
 import { CafeTabsPanel } from "@/components/pos/CafeTabsPanel";
@@ -13,6 +12,7 @@ import { PosCartPanel } from "@/components/pos/PosCartPanel";
 import { PosProductGrid } from "@/components/pos/PosProductGrid";
 import { ThermalSlipModal } from "@/components/pos/ThermalSlipModal";
 import { UnknownBarcodeModal } from "@/components/pos/UnknownBarcodeModal";
+import { useToast } from "@/components/ui/ToastProvider";
 import { apiFetch, getActiveStore, loadStoredSession } from "@/lib/api-client";
 import type { CartLineDraft } from "@/lib/print-slip";
 import type {
@@ -26,6 +26,7 @@ import type {
 } from "@/lib/types";
 
 export default function PosPage() {
+  const { notify } = useToast();
   const [store, setStore] = useState<StoreSummary | null>(null);
   const [products, setProducts] = useState<ProductItem[]>([]);
   const [customers, setCustomers] = useState<CustomerItem[]>([]);
@@ -35,26 +36,28 @@ export default function PosPage() {
   const [cart, setCart] = useState<CartLineDraft[]>([]);
   const [unknownLookup, setUnknownLookup] = useState<BarcodeLookupResponse | null>(null);
   const [completedSale, setCompletedSale] = useState<SaleRecord | null>(null);
-  const [bannerError, setBannerError] = useState<string | null>(null);
 
-  const loadPosData = useCallback(async (activeStore: StoreSummary) => {
-    try {
-      const [prodRes, custRes] = await Promise.all([
-        apiFetch<{ items: ProductItem[] }>("/products/"),
-        apiFetch<{ customers: CustomerItem[] }>("/customers/").catch(() => ({ customers: [] })),
-      ]);
-      setProducts(prodRes.items);
-      setCustomers(custRes.customers);
-      if (activeStore.sector === "CAFE") {
-        const tabRes = await apiFetch<{ tabs: SaleRecord[] }>("/sales/tabs/");
-        setTabs(tabRes.tabs);
-      } else {
-        setTabs([]);
+  const loadPosData = useCallback(
+    async (activeStore: StoreSummary) => {
+      try {
+        const [prodRes, custRes] = await Promise.all([
+          apiFetch<{ items: ProductItem[] }>("/products/"),
+          apiFetch<{ customers: CustomerItem[] }>("/customers/").catch(() => ({ customers: [] })),
+        ]);
+        setProducts(prodRes.items);
+        setCustomers(custRes.customers);
+        if (activeStore.sector === "CAFE") {
+          const tabRes = await apiFetch<{ tabs: SaleRecord[] }>("/sales/tabs/");
+          setTabs(tabRes.tabs);
+        } else {
+          setTabs([]);
+        }
+      } catch (err) {
+        notify("error", "Catalog load failed", err instanceof Error ? err.message : undefined);
       }
-    } catch (err) {
-      setBannerError(err instanceof Error ? err.message : "Failed to load POS catalog");
-    }
-  }, []);
+    },
+    [notify],
+  );
 
   useEffect(() => {
     const active = getActiveStore(loadStoredSession());
@@ -65,7 +68,6 @@ export default function PosPage() {
   }, [loadPosData]);
 
   const addProductToCart = useCallback((product: ProductItem) => {
-    setBannerError(null);
     setCart((prev) => {
       const existing = prev.find((l) => l.productId === product.id);
       if (existing) {
@@ -91,7 +93,6 @@ export default function PosPage() {
       const clean = code.trim();
       if (!clean) return;
       setBarcodeInput("");
-      setBannerError(null);
       try {
         const lookup = await apiFetch<BarcodeLookupResponse>(
           `/products/lookup/?barcode=${encodeURIComponent(clean)}`,
@@ -102,10 +103,10 @@ export default function PosPage() {
           setUnknownLookup(lookup);
         }
       } catch (err) {
-        setBannerError(err instanceof Error ? err.message : "Barcode lookup error");
+        notify("error", "Barcode lookup failed", err instanceof Error ? err.message : undefined);
       }
     },
-    [addProductToCart],
+    [addProductToCart, notify],
   );
 
   const handleRemoteScan = useCallback(
@@ -129,7 +130,6 @@ export default function PosPage() {
     creditAmount?: number;
     customerId?: string;
   }) => {
-    setBannerError(null);
     try {
       const sale = await apiFetch<SaleRecord>("/sales/checkout/", {
         method: "POST",
@@ -141,9 +141,10 @@ export default function PosPage() {
       });
       setCart([]);
       setCompletedSale(sale);
+      notify("success", `Invoice #${sale.invoiceNumber} Saved`, `Total: NPR ${sale.totalAmount}`);
       if (store) void loadPosData(store);
     } catch (err) {
-      setBannerError(err instanceof Error ? err.message : "Checkout failed");
+      notify("error", "Checkout error", err instanceof Error ? err.message : undefined);
     }
   };
 
@@ -156,14 +157,16 @@ export default function PosPage() {
       }}
     >
       <div className="space-y-4">
-        {store && <PosBridgeBanner storeId={store.storeId} onRemoteScan={handleRemoteScan} />}
-
-        {bannerError && (
-          <div className="flex items-center gap-2 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-2 text-xs text-rose-300">
-            <AlertTriangle className="h-4 w-4 shrink-0" />
-            {bannerError}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h1 className="text-lg font-bold text-slate-900">Point of Sale Counter</h1>
+            <p className="text-xs text-slate-500">
+              {store ? `${store.storeName} • Fast scan, search & thermal slip` : ""}
+            </p>
           </div>
-        )}
+        </div>
+
+        {store && <PosBridgeBanner storeId={store.storeId} onRemoteScan={handleRemoteScan} />}
 
         {store?.sector === "CAFE" && (
           <CafeTabsPanel
@@ -179,6 +182,7 @@ export default function PosPage() {
                 }),
               });
               setCart([]);
+              notify("info", `Parked onto ${tableLabel}`);
               void loadPosData(store);
             }}
             onCloseTab={async (tabId, method) => {
@@ -187,12 +191,13 @@ export default function PosPage() {
                 body: JSON.stringify({ paymentMethod: method }),
               });
               setCompletedSale(sale);
+              notify("success", `Closed tab #${sale.invoiceNumber}`);
               void loadPosData(store);
             }}
           />
         )}
 
-        <div className="grid gap-4 lg:grid-cols-12">
+        <div className="grid gap-5 lg:grid-cols-12">
           <div className="lg:col-span-7">
             <PosProductGrid
               sector={store?.sector}
@@ -233,6 +238,7 @@ export default function PosPage() {
           onCreated={(created) => {
             setUnknownLookup(null);
             addProductToCart(created);
+            notify("success", `Saved ${created.name}`);
             void loadPosData(store);
           }}
           onClose={() => setUnknownLookup(null)}

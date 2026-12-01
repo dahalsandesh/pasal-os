@@ -18,7 +18,7 @@ export interface StoreSummary {
 export interface AuthSession {
   accessToken: string;
   refreshToken: string;
-  user: { id: string; email: string; name: string; phone: string };
+  user: { id: string; email: string; name: string; phone: string; isSuperadmin?: boolean };
   stores: StoreSummary[];
 }
 
@@ -165,3 +165,27 @@ export interface CashShiftSummary {
   openedAt: string;
   closedAt: string | null;
 }
+
+export interface AdminOverviewResponse {
+  stores: number;
+  users: number;
+  completedSales: number;
+  customers: number;
+}
+
+export interface AdminStoreItem {
+  id: string;
+  name: string;
+  sector: StoreSector;
+  planTier: "FREE" | "PRO";
+  isActive: boolean;
+  phone: string;
+  address: string;
+  createdAt: string;
+  _count: {
+    memberships: number;
+    products: number;
+    sales: number;
+  };
+}
+
