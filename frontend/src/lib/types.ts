@@ -1,0 +1,167 @@
+/**
+ * Shared TypeScript DTO contracts matching PasalOS backend REST & SSE responses.
+ */
+export type StoreSector = "PHARMACY" | "GROCERY" | "LIQUOR" | "CAFE" | "GENERAL";
+export type MemberRole = "OWNER" | "CASHIER" | "INVENTORY";
+export type PaymentMethod = "CASH" | "QR_DIGITAL" | "CREDIT_UDHARO" | "SPLIT";
+
+export interface StoreSummary {
+  storeId: string;
+  storeName: string;
+  sector: StoreSector;
+  role: MemberRole;
+  currency: string;
+  useBsDates: boolean;
+  taxDisclaimer: string;
+}
+
+export interface AuthSession {
+  accessToken: string;
+  refreshToken: string;
+  user: { id: string; email: string; name: string; phone: string };
+  stores: StoreSummary[];
+}
+
+export interface ProductItem {
+  id: string;
+  sku: string;
+  barcode: string | null;
+  name: string;
+  category: string;
+  costPrice?: string;
+  sellingPrice: string;
+  mrp: string | null;
+  baseUnit: string;
+  packSize: number;
+  lowStockThreshold: string;
+  totalStock: string;
+  isMenuItem: boolean;
+  rackLocation: string;
+  genericComposition: string;
+  nearestExpiryDate: string | null;
+  hasExpiredStock: boolean;
+}
+
+export interface CustomerItem {
+  id: string;
+  name: string;
+  phone: string;
+  creditBalance: string;
+  creditLimit: string | null;
+  whatsappReminderUrl: string;
+}
+
+export interface SupplierItem {
+  id: string;
+  name: string;
+  phone: string;
+  address: string;
+  payableBalance: string;
+}
+
+export interface SaleItemRow {
+  id: string;
+  productId: string;
+  productName: string;
+  quantity: string;
+  unitPrice: string;
+  lineTotal: string;
+}
+
+export interface SaleRecord {
+  id: string;
+  invoiceNumber: number;
+  paymentMethod: PaymentMethod;
+  cashAmount: string;
+  digitalAmount: string;
+  creditAmount: string;
+  subtotal: string;
+  discount: string;
+  totalAmount: string;
+  source: "WEB_POS" | "PASALOS_MOBILE" | "CAFE_TAB";
+  status: "COMPLETED" | "OPEN_TAB" | "VOIDED";
+  tableLabel: string | null;
+  customer?: { id: string; name: string } | null;
+  items: SaleItemRow[];
+  createdAt: string;
+}
+
+export interface ScanSessionItem {
+  id: string;
+  label: string;
+  active: boolean;
+}
+
+export interface SseScanEvent {
+  type: "connected" | "scan";
+  sessionId: string;
+  barcode?: string;
+  format?: string;
+  found?: boolean;
+  resolvedName?: string;
+  product?: ProductItem | null;
+}
+
+export interface DashboardMetrics {
+  todaySalesCount: number;
+  todayRevenue: string;
+  todayCash: string;
+  todayDigital: string;
+  todayCredit: string;
+  todayExpenses: string;
+  todayGrossProfit?: string;
+  todayNetProfit?: string;
+  lowStockCount: number;
+  expiringSoonCount: number;
+  totalCustomerUdharo: string;
+  totalSupplierPayable: string;
+  topItems: Array<{ name: string; qty: number; revenue: number }>;
+}
+
+export interface BarcodeLookupResponse {
+  barcode: string;
+  foundInStore: boolean;
+  source: "STORE_INVENTORY" | "GLOBAL_CATALOG" | "OPEN_FOOD_FACTS" | "UNKNOWN";
+  gs1OriginCountry: string;
+  product: ProductItem | null;
+  globalSuggestion: {
+    name: string;
+    brand: string;
+    category: string;
+    baseUnit: string;
+  } | null;
+}
+
+export interface BatchItem {
+  id: string;
+  batchNumber: string;
+  expiryDate: string;
+  quantityRemaining: string;
+  costPrice: string;
+  createdAt: string;
+}
+
+export interface ExpenseItem {
+  id: string;
+  category: "RENT" | "UTILITIES" | "STAFF" | "SUPPLIES" | "OTHER";
+  title: string;
+  amount: string;
+  paidFromDrawer: boolean;
+  createdAt: string;
+}
+
+export interface CashShiftSummary {
+  id: string;
+  status: "OPEN" | "CLOSED";
+  openingCash: string;
+  expectedCash: string | null;
+  actualCash: string | null;
+  discrepancy: string | null;
+  cashSales?: string;
+  cashUdharoCollected?: string;
+  cashExpenses?: string;
+  cashSupplierPayments?: string;
+  notes: string;
+  openedAt: string;
+  closedAt: string | null;
+}

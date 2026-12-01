@@ -1,0 +1,414 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum StoreSector {
+  PHARMACY
+  GROCERY
+  LIQUOR
+  CAFE
+  GENERAL
+}
+
+enum MemberRole {
+  OWNER
+  CASHIER
+  INVENTORY
+}
+
+enum PaymentMethod {
+  CASH
+  QR_DIGITAL
+  CREDIT_UDHARO
+  SPLIT
+}
+
+enum SaleSource {
+  WEB_POS
+  PASALOS_MOBILE
+  CAFE_TAB
+}
+
+enum SaleStatus {
+  COMPLETED
+  OPEN_TAB
+  VOIDED
+}
+
+enum MovementType {
+  SALE
+  VOID_RETURN
+  STOCK_IN
+  ADJUSTMENT
+}
+
+enum ExpenseCategory {
+  RENT
+  UTILITIES
+  STAFF
+  SUPPLIES
+  OTHER
+}
+
+enum ShiftStatus {
+  OPEN
+  CLOSED
+}
+
+model User {
+  id              String              @id @default(cuid())
+  email           String              @unique
+  name            String
+  phone           String              @default("")
+  passwordHash    String
+  isSuperadmin    Boolean             @default(false)
+  createdAt       DateTime            @default(now())
+  memberships     StoreMembership[]
+  scanSessions    ScanSession[]
+}
+
+model Store {
+  id              String              @id @default(cuid())
+  name            String
+  sector          StoreSector         @default(GENERAL)
+  planTier        String              @default("FREE")
+  isActive        Boolean             @default(true)
+  phone           String              @default("")
+  address         String              @default("")
+  currency        String              @default("NPR")
+  useBsDates      Boolean             @default(true)
+  taxDisclaimer   String              @default("Estimate / Internal Sales Memo — Not a VAT Tax Invoice")
+  nextInvoiceSeq  Int                 @default(1)
+  createdAt       DateTime            @default(now())
+
+  memberships     StoreMembership[]
+  products        Product[]
+  batches         ProductBatch[]
+  suppliers       Supplier[]
+  stockIns        StockIn[]
+  supplierPays    SupplierPayment[]
+  customers       Customer[]
+  sales           Sale[]
+  movements       StockMovement[]
+  creditPayments  CreditPayment[]
+  expenses        Expense[]
+  shifts          CashRegisterShift[]
+  scanSessions    ScanSession[]
+}
+
+model StoreMembership {
+  id        String     @id @default(cuid())
+  storeId   String
+  userId    String
+  role      MemberRole @default(OWNER)
+  createdAt DateTime   @default(now())
+
+  store Store @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([storeId, userId])
+  @@index([userId])
+}
+
+model GlobalBarcodeCatalog {
+  id            String   @id @default(cuid())
+  barcode       String   @unique
+  name          String
+  brand         String   @default("")
+  category      String   @default("")
+  baseUnit      String   @default("pcs")
+  originCountry String   @default("")
+  verifiedCount Int      @default(1)
+  updatedAt     DateTime @updatedAt
+}
+
+model Supplier {
+  id             String            @id @default(cuid())
+  storeId        String
+  name           String
+  phone          String            @default("")
+  address        String            @default("")
+  payableBalance Decimal           @default(0) @db.Decimal(12, 2)
+  createdAt      DateTime          @default(now())
+
+  store    Store             @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  stockIns StockIn[]
+  payments SupplierPayment[]
+
+  @@index([storeId])
+}
+
+model Product {
+  id                 String          @id @default(cuid())
+  storeId            String
+  barcode            String?
+  sku                String
+  name               String
+  category           String          @default("")
+  costPrice          Decimal         @default(0) @db.Decimal(12, 2)
+  sellingPrice       Decimal         @default(0) @db.Decimal(12, 2)
+  mrp                Decimal?        @db.Decimal(12, 2)
+  baseUnit           String          @default("pcs")
+  packSize           Int             @default(1)
+  lowStockThreshold  Decimal         @default(5) @db.Decimal(12, 2)
+  totalStock         Decimal         @default(0) @db.Decimal(12, 2)
+  isMenuItem         Boolean         @default(false)
+  rackLocation       String          @default("")
+  genericComposition String          @default("")
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  store        Store          @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  batches      ProductBatch[]
+  stockInItems StockInItem[]
+  saleItems    SaleItem[]
+  movements    StockMovement[]
+
+  @@unique([storeId, barcode])
+  @@unique([storeId, sku])
+  @@index([storeId, name])
+}
+
+model ProductBatch {
+  id                String   @id @default(cuid())
+  storeId           String
+  productId         String
+  batchNumber       String
+  expiryDate        DateTime @db.Date
+  quantityRemaining Decimal  @db.Decimal(12, 2)
+  costPrice         Decimal  @db.Decimal(12, 2)
+  createdAt         DateTime @default(now())
+
+  store        Store                     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  product      Product                   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  allocations  SaleItemBatchAllocation[]
+
+  @@index([storeId, productId, expiryDate])
+  @@index([storeId, expiryDate])
+}
+
+model StockIn {
+  id            String        @id @default(cuid())
+  storeId       String
+  supplierId    String?
+  referenceNo   String        @default("")
+  totalCost     Decimal       @db.Decimal(12, 2)
+  paidAmount    Decimal       @default(0) @db.Decimal(12, 2)
+  paymentMethod PaymentMethod @default(CREDIT_UDHARO)
+  notes         String        @default("")
+  createdById   String
+  createdAt     DateTime      @default(now())
+
+  store    Store         @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  supplier Supplier?     @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  items    StockInItem[]
+
+  @@index([storeId, createdAt])
+}
+
+model StockInItem {
+  id        String  @id @default(cuid())
+  stockInId String
+  productId String
+  batchId   String?
+  quantity  Decimal @db.Decimal(12, 2)
+  unitCost  Decimal @db.Decimal(12, 2)
+  lineTotal Decimal @db.Decimal(12, 2)
+
+  stockIn StockIn @relation(fields: [stockInId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+}
+
+model SupplierPayment {
+  id            String        @id @default(cuid())
+  storeId       String
+  supplierId    String
+  amount        Decimal       @db.Decimal(12, 2)
+  paymentMethod PaymentMethod @default(CASH)
+  notes         String        @default("")
+  recordedById  String
+  createdAt     DateTime      @default(now())
+
+  store    Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+
+  @@index([storeId, supplierId])
+}
+
+model Customer {
+  id            String          @id @default(cuid())
+  storeId       String
+  name          String
+  phone         String          @default("")
+  creditBalance Decimal         @default(0) @db.Decimal(12, 2)
+  creditLimit   Decimal?        @db.Decimal(12, 2)
+  dueDate       DateTime?       @db.Date
+  createdAt     DateTime        @default(now())
+
+  store    Store           @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  sales    Sale[]
+  payments CreditPayment[]
+
+  @@index([storeId])
+}
+
+model Sale {
+  id            String        @id @default(cuid())
+  storeId       String
+  invoiceNumber Int
+  paymentMethod PaymentMethod @default(CASH)
+  cashAmount    Decimal       @default(0) @db.Decimal(12, 2)
+  digitalAmount Decimal       @default(0) @db.Decimal(12, 2)
+  creditAmount  Decimal       @default(0) @db.Decimal(12, 2)
+  subtotal      Decimal       @db.Decimal(12, 2)
+  discount      Decimal       @default(0) @db.Decimal(12, 2)
+  totalAmount   Decimal       @db.Decimal(12, 2)
+  source        SaleSource    @default(WEB_POS)
+  status        SaleStatus    @default(COMPLETED)
+  tableLabel    String?
+  notes         String        @default("")
+  customerId    String?
+  cashierId     String
+  voidedAt      DateTime?
+  voidReason    String?
+  createdAt     DateTime      @default(now())
+
+  store    Store      @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  customer Customer?  @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  items    SaleItem[]
+
+  @@unique([storeId, invoiceNumber])
+  @@index([storeId, createdAt])
+  @@index([storeId, status])
+}
+
+model SaleItem {
+  id          String  @id @default(cuid())
+  saleId      String
+  productId   String
+  productName String
+  quantity    Decimal @db.Decimal(12, 2)
+  unitPrice   Decimal @db.Decimal(12, 2)
+  unitCost    Decimal @db.Decimal(12, 2)
+  lineTotal   Decimal @db.Decimal(12, 2)
+
+  sale        Sale                      @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  product     Product                   @relation(fields: [productId], references: [id], onDelete: Restrict)
+  allocations SaleItemBatchAllocation[]
+}
+
+model SaleItemBatchAllocation {
+  id         String  @id @default(cuid())
+  saleItemId String
+  batchId    String
+  quantity   Decimal @db.Decimal(12, 2)
+  unitCost   Decimal @db.Decimal(12, 2)
+
+  saleItem SaleItem     @relation(fields: [saleItemId], references: [id], onDelete: Cascade)
+  batch    ProductBatch @relation(fields: [batchId], references: [id], onDelete: Restrict)
+}
+
+model StockMovement {
+  id            String       @id @default(cuid())
+  storeId       String
+  productId     String
+  batchId       String?
+  movementType  MovementType
+  quantityDelta Decimal      @db.Decimal(12, 2)
+  referenceId   String       @default("")
+  reason        String       @default("")
+  actorId       String
+  createdAt     DateTime     @default(now())
+
+  store   Store   @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([storeId, productId, createdAt])
+}
+
+model CreditPayment {
+  id            String        @id @default(cuid())
+  storeId       String
+  customerId    String
+  amount        Decimal       @db.Decimal(12, 2)
+  paymentMethod PaymentMethod @default(CASH)
+  notes         String        @default("")
+  recordedById  String
+  createdAt     DateTime      @default(now())
+
+  store    Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([storeId, customerId])
+}
+
+model Expense {
+  id             String          @id @default(cuid())
+  storeId        String
+  category       ExpenseCategory @default(OTHER)
+  title          String
+  amount         Decimal         @db.Decimal(12, 2)
+  paidFromDrawer Boolean         @default(true)
+  recordedById   String
+  createdAt      DateTime        @default(now())
+
+  store Store @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@index([storeId, createdAt])
+}
+
+model CashRegisterShift {
+  id           String      @id @default(cuid())
+  storeId      String
+  openedById   String
+  closedById   String?
+  openingCash  Decimal     @db.Decimal(12, 2)
+  expectedCash Decimal?    @db.Decimal(12, 2)
+  actualCash   Decimal?    @db.Decimal(12, 2)
+  discrepancy  Decimal?    @db.Decimal(12, 2)
+  status       ShiftStatus @default(OPEN)
+  notes        String      @default("")
+  openedAt     DateTime    @default(now())
+  closedAt     DateTime?
+
+  store Store @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@index([storeId, status])
+}
+
+model ScanSession {
+  id             String      @id @default(cuid())
+  storeId        String
+  userId         String
+  label          String      @default("Counter POS")
+  active         Boolean     @default(true)
+  createdAt      DateTime    @default(now())
+  lastActivityAt DateTime    @default(now())
+
+  store  Store       @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  user   User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  events ScanEvent[]
+
+  @@index([storeId, active])
+}
+
+model ScanEvent {
+  id           String   @id @default(cuid())
+  sessionId    String
+  storeId      String
+  barcode      String
+  format       String   @default("BARCODE")
+  productId    String?
+  resolvedName String   @default("")
+  found        Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  session ScanSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, createdAt])
+}
