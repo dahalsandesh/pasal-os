@@ -1,0 +1,10 @@
+{
+  "name": "PasalOS POS & Inventory",
+  "short_name": "PasalOS",
+  "description": "Fast barcode billing, Pharmacy FEFO inventory, and Khata ledger for Nepal shops.",
+  "start_url": "/pos",
+  "display": "standalone",
+  "background_color": "#0f1115",
+  "theme_color": "#10b981",
+  "orientation": "any"
+}

@@ -1,0 +1,6 @@
+# Cloudflare Pages deployment config for PasalOS Frontend PWA
+# Dashboard Build Command: cd frontend && BUILD_TARGET=cloudflare npm install && BUILD_TARGET=cloudflare npm run build
+# Dashboard Build Output Directory: frontend/out
+name = "pasalos-web"
+compatibility_date = "2026-01-01"
+pages_build_output_dir = "../../frontend/out"
