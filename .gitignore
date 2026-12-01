@@ -1,0 +1,30 @@
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+keystore.properties
+*.jks
+*.keystore
+
+# Node & Frontend
+node_modules/
+dist/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+npm-debug.log*
+
+# Android / Gradle
+mobile/.gradle/
+mobile/local.properties
+mobile/build/
+mobile/app/build/
+mobile/dist/*.apk
+mobile/keystore/
+*.iml
+
+# Containers & OS
+.DS_Store
+Thumbs.db
+pgdata/

@@ -1,0 +1,132 @@
+name: CI Suite
+
+on:
+  push:
+    branches: [develop, staging, main]
+  pull_request:
+    branches: [develop, staging, main]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  governance:
+    name: Repo Governance & Standards Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify mandatory governance files exist
+        run: |
+          test -f AGENTS.md
+          test -f CONTRIBUTING.md
+          test -f LICENSE
+          test -f docs/ENGINEERING_STANDARDS.md
+          test -f .github/PULL_REQUEST_TEMPLATE.md
+
+  backend:
+    name: Backend Tests & Lint
+    if: hashFiles('backend/package.json') != ''
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: pasalos_test
+          POSTGRES_USER: pasalos
+          POSTGRES_PASSWORD: pasalos_test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U pasalos -d pasalos_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm install
+      - name: Generate Prisma client & migrate schema
+        working-directory: backend
+        env:
+          DATABASE_URL: postgresql://pasalos:pasalos_test_password@localhost:5432/pasalos_test
+        run: |
+          npx prisma generate
+          npx prisma db push --skip-generate
+      - name: Lint, typecheck, test, and build backend
+        working-directory: backend
+        env:
+          DATABASE_URL: postgresql://pasalos:pasalos_test_password@localhost:5432/pasalos_test
+          JWT_ACCESS_SECRET: test-access-secret-must-be-32-chars-long
+          JWT_REFRESH_SECRET: test-refresh-secret-must-be-32-chars-long
+          CORS_ORIGIN: http://localhost:3000
+        run: |
+          npm run lint
+          npm run typecheck
+          npm test
+          npm run build
+
+  frontend:
+    name: Frontend Lint, Typecheck & Build
+    if: hashFiles('frontend/package.json') != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm install
+      - name: Lint, typecheck, unit test, and build frontend
+        working-directory: frontend
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:4000/api/v1
+        run: |
+          npm run lint
+          npm run typecheck
+          npm test
+          npm run build
+
+  mobile:
+    name: Android Mobile Tests & Build
+    if: hashFiles('mobile/gradlew') != ''
+    runs-on: ubuntu-latest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Ensure Android SDK 36 & Build Tools
+        run: |
+          if [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0" || true
+          fi
+      - name: Run mobile JVM unit tests and build debug APK
+        working-directory: mobile
+        run: |
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest assembleDebug
+
+  docker:
+    name: Docker Compose Validation
+    if: hashFiles('docker-compose.yml') != ''
+    runs-on: ubuntu-latest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate docker-compose configuration
+        run: docker compose --env-file .env.example config > /dev/null

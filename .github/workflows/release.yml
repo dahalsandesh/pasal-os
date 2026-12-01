@@ -1,0 +1,68 @@
+name: Release Mobile APK & Verification
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release-mobile-apk:
+    name: Build & Publish PasalOS Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Ensure Android SDK 36 & Build Tools
+        run: |
+          if [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0" || true
+          fi
+      - name: Test & build release APK
+        working-directory: mobile
+        run: |
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest assembleRelease
+      - name: Package single signed APK
+        working-directory: mobile
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          mkdir -p build-artifacts
+          APK_NAME="pasalos-mobile-${TAG_NAME}.apk"
+          if [ -f app/build/outputs/apk/release/app-release.apk ]; then
+            cp app/build/outputs/apk/release/app-release.apk "build-artifacts/${APK_NAME}"
+          else
+            KS_PATH="/tmp/ci-pasalos.keystore"
+            rm -f "$KS_PATH"
+            keytool -genkeypair -noprompt \
+              -keystore "$KS_PATH" \
+              -alias pasalos-ci \
+              -keyalg RSA -keysize 2048 -validity 3650 \
+              -storepass pasalos-ci-2026 -keypass pasalos-ci-2026 \
+              -dname "CN=PasalOS Release, O=PasalOS, C=NP"
+            BUILD_TOOLS_DIR=$(ls -d "$ANDROID_HOME/build-tools/"* | sort -V | tail -n 1)
+            "$BUILD_TOOLS_DIR/zipalign" -p -f 4 \
+              app/build/outputs/apk/release/app-release-unsigned.apk \
+              /tmp/pasalos-aligned.apk
+            "$BUILD_TOOLS_DIR/apksigner" sign \
+              --ks "$KS_PATH" \
+              --ks-key-alias pasalos-ci \
+              --ks-pass "pass:pasalos-ci-2026" \
+              --key-pass "pass:pasalos-ci-2026" \
+              --out "build-artifacts/${APK_NAME}" \
+              /tmp/pasalos-aligned.apk
+          fi
+      - name: Upload GitHub Release APK
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "PasalOS ${{ github.ref_name }}"
+          files: mobile/build-artifacts/*.apk

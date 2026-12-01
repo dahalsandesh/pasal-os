@@ -1,0 +1,86 @@
+name: PR Review & Governance Gate
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  pr-checklist-gate:
+    name: PR Review Checklist Gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Auto-label PR by changed modules
+        uses: actions/labeler@v5
+        with:
+          configuration-path: .github/labeler.yml
+          sync-labels: true
+        continue-on-error: true
+
+      - name: Enforce PR checklist ticks & Conventional Commit title
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const pr = context.payload.pull_request;
+            const title = (pr.title || '').trim();
+            const body = (pr.body || '');
+
+            const titlePattern = /^(feat|fix|refactor|test|docs|chore|ci|perf|build)(\([a-z0-9\-_,]+\))?!?: .+/;
+            const validTitle = titlePattern.test(title);
+
+            const uncheckedMatches = body.match(/^[ \t]*[-*]\s+\[\s\]/gm) || [];
+            const checkedMatches = body.match(/^[ \t]*[-*]\s+\[[xX]\]/gm) || [];
+
+            const hasEnoughChecks = checkedMatches.length >= 4;
+            const allChecked = uncheckedMatches.length === 0 && hasEnoughChecks;
+            const passed = validTitle && allChecked;
+
+            const marker = '<!-- pasalos-checklist-gate -->';
+            const statusLine = passed
+              ? '### PR Review Gate: UNLOCKED'
+              : '### PR Review Gate: LOCKED';
+
+            const summaryBody = [
+              marker,
+              statusLine,
+              '',
+              `- Conventional PR title (\`feat: ...\`, \`fix: ...\`): ${validTitle ? 'PASS' : `FAIL (\`${title}\`)`}`,
+              `- Completed review checkboxes (\`- [x]\`): ${checkedMatches.length} checked, ${uncheckedMatches.length} remaining`,
+              '',
+              passed
+                ? 'All manual checklist items and title checks passed. Waiting only on automated CI status checks.'
+                : 'Tick every `- [ ]` checkbox in the PR description after reviewing the diff to automatically re-run and unlock this gate.',
+            ].join('\n');
+
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: pr.number,
+            });
+            const existing = comments.find((c) => c.body && c.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body: summaryBody,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: pr.number,
+                body: summaryBody,
+              });
+            }
+
+            if (!passed) {
+              core.setFailed(
+                !validTitle
+                  ? `PR title "${title}" must follow Conventional Commits (e.g., feat(pos): ...)`
+                  : `PR locked: ${uncheckedMatches.length} unchecked checklist item(s) remain in PR description.`
+              );
+            }

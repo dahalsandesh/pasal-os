@@ -1,0 +1,15 @@
+backend:
+  - changed-files:
+      - any-glob-to-any-file: ['backend/**']
+frontend:
+  - changed-files:
+      - any-glob-to-any-file: ['frontend/**']
+mobile:
+  - changed-files:
+      - any-glob-to-any-file: ['mobile/**']
+infra:
+  - changed-files:
+      - any-glob-to-any-file: ['docker-compose.yml', 'infra/**', '.github/**']
+docs:
+  - changed-files:
+      - any-glob-to-any-file: ['*.md', 'docs/**']
