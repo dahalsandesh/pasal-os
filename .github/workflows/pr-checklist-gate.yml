@@ -4,7 +4,6 @@ on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
 
-# Cancel stale queued runs when a reviewer ticks multiple checkboxes quickly.
 concurrency:
   group: pr-gate-${{ github.event.pull_request.number }}
   cancel-in-progress: true
@@ -25,7 +24,7 @@ jobs:
           sync-labels: true
         continue-on-error: true
 
-      - name: Enforce PR checklist ticks & Conventional Commit title
+      - name: Enforce QA/PM checklist ticks, PR title, and generate tailored QA review notes
         uses: actions/github-script@v9
         with:
           script: |
@@ -33,7 +32,7 @@ jobs:
             let title = (pr.title || '').trim();
             const body = (pr.body || '').replace(/\r\n/g, '\n');
 
-            // Auto-insert missing space after ':' (e.g. "feat(merge):develop to staging" -> "feat(merge): develop to staging")
+            // Auto-insert missing space after ':' (e.g. "feat(merge):develop" -> "feat(merge): develop")
             const missingSpaceMatch = title.match(/^((?:feat|fix|refactor|test|docs|chore|ci|perf|build)(?:\([a-zA-Z0-9.\-_,]+\))?!?:)([^\s].*)$/);
             let autoFixedNote = '';
             if (missingSpaceMatch) {
@@ -44,7 +43,7 @@ jobs:
                 pull_number: pr.number,
                 title,
               });
-              autoFixedNote = ` (auto-formatted missing space -> \`${title}\`)`;
+              autoFixedNote = ` (auto-formatted space -> \`${title}\`)`;
             }
 
             const titlePattern = /^(feat|fix|refactor|test|docs|chore|ci|perf|build)(\([a-zA-Z0-9.\-_,]+\))?!?: .+/;
@@ -52,15 +51,46 @@ jobs:
 
             const uncheckedMatches = body.match(/^[ \t]*[-*]\s+\[\s\]/gm) || [];
             const checkedMatches = body.match(/^[ \t]*[-*]\s+\[[xX]\]/gm) || [];
-
             const hasEnoughChecks = checkedMatches.length >= 4;
             const allChecked = uncheckedMatches.length === 0 && hasEnoughChecks;
             const passed = validTitle && allChecked;
 
+            // Inspect changed files for this specific PR so PM/QA sees tailored review bullets every run
+            const files = await github.paginate(github.rest.pulls.listFiles, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: pr.number,
+              per_page: 100,
+            });
+            const names = files.map((f) => f.filename);
+            const areas = new Set();
+            const qaSteps = [];
+
+            if (names.some((n) => n.startsWith('backend/'))) {
+              areas.add('Backend API / Database');
+              qaSteps.push('- Confirm `/health` returns `ok` and login/POS/Khata APIs respond cleanly');
+            }
+            if (names.some((n) => n.startsWith('frontend/') || n === 'wrangler.toml')) {
+              areas.add('Frontend Web POS / Cloudflare');
+              qaSteps.push('- Verify `/login`, `/pos`, `/inventory`, and print preview render cleanly without console errors');
+            }
+            if (names.some((n) => n.startsWith('mobile/'))) {
+              areas.add('Android App (Kotlin + Scanner)');
+              qaSteps.push('- Confirm Android unit tests & debug/release APK build succeeded cleanly');
+            }
+            if (names.some((n) => n.startsWith('.github/') || n.startsWith('infra/') || n === 'docker-compose.yml')) {
+              areas.add('CI/CD & Cloud Infrastructure');
+              qaSteps.push('- Verify workflow checks, Render Docker config, and Cloudflare static build match target env');
+            }
+            if (qaSteps.length === 0) {
+              areas.add('Documentation / Governance');
+              qaSteps.push('- Verify docs/notes accurately reflect current setup steps');
+            }
+
             const marker = '<!-- pasalos-checklist-gate -->';
             const statusLine = passed
-              ? '### PR Review Gate: UNLOCKED'
-              : '### PR Review Gate: LOCKED';
+              ? `### QA / PM Release Gate: UNLOCKED (${pr.head.ref} -> ${pr.base.ref})`
+              : `### QA / PM Release Gate: LOCKED (${pr.head.ref} -> ${pr.base.ref})`;
 
             const suggestions = validTitle
               ? []
@@ -75,13 +105,19 @@ jobs:
               marker,
               statusLine,
               '',
+              `**Changed Scope (${names.length} file(s)):** ${Array.from(areas).join(', ')}`,
+              '',
+              '**Tailored QA Focus For This PR:**',
+              ...qaSteps,
+              '',
+              '**Gate Checks:**',
               `- Conventional PR title (\`type(scope): summary\`): ${validTitle ? `PASS${autoFixedNote}` : `FAIL (\`${title}\`)`}`,
-              `- Completed review checkboxes (\`- [x]\`): ${checkedMatches.length} checked, ${uncheckedMatches.length} remaining`,
+              `- QA/PM review checkboxes (\`- [x]\`): ${checkedMatches.length} checked, ${uncheckedMatches.length} remaining`,
               ...suggestions,
               '',
               passed
-                ? 'All manual checklist items and title checks passed. Waiting only on automated CI status checks.'
-                : 'Tick every `- [ ]` checkbox in the PR description after reviewing the diff to re-run once and unlock this gate.',
+                ? 'All QA/PM sign-off checks passed. Waiting only on automated CI status checks.'
+                : 'Edit the PR description above and tick all 4 `- [ ]` checkboxes after QA review to unlock merge.',
             ].join('\n');
 
             const { data: comments } = await github.rest.issues.listComments({
@@ -110,6 +146,6 @@ jobs:
               core.setFailed(
                 !validTitle
                   ? `PR title "${title}" must match e.g. "feat(release): ${pr.head.ref} to ${pr.base.ref}"`
-                  : `PR locked: ${uncheckedMatches.length} unchecked checklist item(s) remain in PR description.`
+                  : `PR locked: ${uncheckedMatches.length} unchecked QA/PM checkbox item(s) remain.`
               );
             }

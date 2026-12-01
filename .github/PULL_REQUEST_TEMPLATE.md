@@ -1,17 +1,18 @@
-## Summary
+## Summary — What Changed (For QA / PM Review)
 
-<!-- Describe what this PR adds or fixes cleanly -->
+<!-- Briefly summarize user-facing behavior or deployment changes in this PR -->
 
-## Branch Target & Scope Check
+## QA Verification Scope
 
-- **Modules touched:** (`backend` / `frontend` / `mobile` / `infra` / `docs`)
-- **Database migrations included?** (`Yes` / `No`)
+- **Areas impacted:** <!-- e.g. Web POS / Inventory / Android Scanner / Backend API / Cloud Deploy -->
+- **Manual QA tested by / URL:** <!-- e.g. Tested on local Docker / Staging / Cloudflare Preview -->
+- **Environment / Secrets impact:** <!-- None, or list new Render / Cloudflare / GitHub env vars required -->
 
-## Mandatory Pre-Merge Review Checklist
+## Mandatory QA / PM Sign-Off Checklist
 
-> **Automated Gate:** Every checkbox below MUST be ticked (`- [x]`) after review before **`PR Review Checklist Gate`** unlocks merging.
+> **Release Gate:** Automated code lint, unit/integration tests, builds, and CodeQL security scans are verified by CI. Review the PR summary & QA notes above, then tick all 4 boxes (`- [x]`) to unlock merge.
 
-- [ ] Code changes respect module boundaries and file length guidelines (`<= 300` lines, readable comments)
-- [ ] Tenant isolation (`storeId`), RBAC permissions, and atomic transactions verified for touched endpoints
-- [ ] All relevant automated tests, linters, typechecks, and production builds pass locally and in CI
-- [ ] Reviewed diff carefully and verified no secrets, hardcoded credentials, or temporary debug code remain
+- [ ] **Scope & Summary Verified:** Changes match what is requested for this release milestone (`develop` / `staging` / `main`)
+- [ ] **UI / Functional Sanity Checked:** Key shopkeeper flows behave cleanly in staging/preview (or verified via CI reports for infra/docs PRs)
+- [ ] **Environment & Secrets Ready:** Any required Aiven DB, Render Docker, or Cloudflare variables/secrets are noted and safe
+- [ ] **Release Approval:** Ready to promote and merge into target branch (`staging` or `main`)
