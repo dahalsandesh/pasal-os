@@ -15,7 +15,7 @@ jobs:
     name: Repo Governance & Standards Check
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Verify mandatory governance files exist
         run: |
           test -f AGENTS.md
@@ -44,7 +44,7 @@ jobs:
           --health-retries=10
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -78,7 +78,7 @@ jobs:
     if: hashFiles('frontend/package.json') != ''
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -102,7 +102,7 @@ jobs:
     if: hashFiles('mobile/gradlew') != ''
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
@@ -125,6 +125,6 @@ jobs:
     if: hashFiles('docker-compose.yml') != ''
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Validate docker-compose configuration
         run: docker compose --env-file .env.example config > /dev/null
