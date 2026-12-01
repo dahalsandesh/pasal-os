@@ -14,18 +14,26 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - name: Push Prisma schema to Aiven PostgreSQL (if reachable)
-        if: secrets.DATABASE_URL != ''
-        uses: actions/setup-node@v4
+      - name: Check deployment secrets configured
+        id: check
+        env:
+          DB_URL: ${{ secrets.DATABASE_URL }}
+          HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          [ -n "$DB_URL" ] && echo "has_db=true" >> "$GITHUB_OUTPUT" || echo "has_db=false" >> "$GITHUB_OUTPUT"
+          [ -n "$HOOK_URL" ] && echo "has_hook=true" >> "$GITHUB_OUTPUT" || echo "has_hook=false" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v4
+        if: steps.check.outputs.has_db == 'true'
         with:
           node-version: '22'
           cache: 'npm'
           cache-dependency-path: backend/package-lock.json
 
       - name: Run Prisma DB push against production DB
-        if: secrets.DATABASE_URL != ''
+        if: steps.check.outputs.has_db == 'true'
         working-directory: backend
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
@@ -35,7 +43,7 @@ jobs:
           npx prisma db push --skip-generate --accept-data-loss=false
 
       - name: Trigger Render Deploy Hook
-        if: secrets.RENDER_DEPLOY_HOOK_URL != ''
+        if: steps.check.outputs.has_hook == 'true'
         env:
           HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
         run: |

@@ -11,22 +11,35 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  governance:
+  detect:
     name: Repo Governance & Standards Check
     runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.check.outputs.backend }}
+      frontend: ${{ steps.check.outputs.frontend }}
+      mobile: ${{ steps.check.outputs.mobile }}
+      docker: ${{ steps.check.outputs.docker }}
     steps:
-      - uses: actions/checkout@v4
-      - name: Verify mandatory governance files exist
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Verify governance files and detect active modules
+        id: check
         run: |
           test -f AGENTS.md
           test -f CONTRIBUTING.md
           test -f LICENSE
           test -f docs/ENGINEERING_STANDARDS.md
           test -f .github/PULL_REQUEST_TEMPLATE.md
+          test -f backend/package.json && echo "backend=true" >> "$GITHUB_OUTPUT" || echo "backend=false" >> "$GITHUB_OUTPUT"
+          test -f frontend/package.json && echo "frontend=true" >> "$GITHUB_OUTPUT" || echo "frontend=false" >> "$GITHUB_OUTPUT"
+          test -f mobile/gradlew && echo "mobile=true" >> "$GITHUB_OUTPUT" || echo "mobile=false" >> "$GITHUB_OUTPUT"
+          test -f docker-compose.yml && echo "docker=true" >> "$GITHUB_OUTPUT" || echo "docker=false" >> "$GITHUB_OUTPUT"
 
   backend:
     name: Backend Tests & Lint
-    if: hashFiles('backend/package.json') != ''
+    needs: detect
+    if: needs.detect.outputs.backend == 'true'
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -44,7 +57,9 @@ jobs:
           --health-retries=10
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -52,8 +67,8 @@ jobs:
           cache-dependency-path: backend/package-lock.json
       - name: Install backend dependencies
         working-directory: backend
-        run: npm install
-      - name: Generate Prisma client & migrate schema
+        run: npm ci
+      - name: Generate Prisma client & push schema
         working-directory: backend
         env:
           DATABASE_URL: postgresql://pasalos:pasalos_test_password@localhost:5432/pasalos_test
@@ -75,10 +90,13 @@ jobs:
 
   frontend:
     name: Frontend Lint, Typecheck & Build
-    if: hashFiles('frontend/package.json') != ''
+    needs: detect
+    if: needs.detect.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -86,7 +104,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Install frontend dependencies
         working-directory: frontend
-        run: npm install
+        run: npm ci
       - name: Lint, typecheck, unit test, and build frontend
         working-directory: frontend
         env:
@@ -99,15 +117,18 @@ jobs:
 
   mobile:
     name: Android Mobile Tests & Build
-    if: hashFiles('mobile/gradlew') != ''
+    needs: detect
+    if: needs.detect.outputs.mobile == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
       - name: Ensure Android SDK 36 & Build Tools
         run: |
           if [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
@@ -122,9 +143,12 @@ jobs:
 
   docker:
     name: Docker Compose Validation
-    if: hashFiles('docker-compose.yml') != ''
+    needs: detect
+    if: needs.detect.outputs.docker == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Validate docker-compose configuration
         run: docker compose --env-file .env.example config > /dev/null

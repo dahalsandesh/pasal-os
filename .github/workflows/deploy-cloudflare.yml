@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Check Cloudflare credentials configured
         id: check_creds
@@ -26,7 +26,7 @@ jobs:
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           else
             echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "Skipping Cloudflare auto-publish: add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets if you want GitHub-triggered publishes instead of Cloudflare native Git integration."
+            echo "Skipping Cloudflare auto-publish: add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets if you want GitHub-triggered publishes."
           fi
 
       - uses: actions/setup-node@v4
@@ -48,7 +48,7 @@ jobs:
 
       - name: Publish to Cloudflare Pages
         if: steps.check_creds.outputs.enabled == 'true'
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
