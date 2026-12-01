@@ -47,7 +47,20 @@ jobs:
             }
 
             const titlePattern = /^(feat|fix|refactor|test|docs|chore|ci|perf|build)(\([a-zA-Z0-9.\-_,]+\))?!?: .+/;
-            const validTitle = titlePattern.test(title);
+            let validTitle = titlePattern.test(title);
+
+            // Friendly auto-format when promoting staging -> main with GitHub's default "Staging" title
+            if (!validTitle && pr.base.ref === 'main' && pr.head.ref === 'staging' && /^staging$/i.test(title)) {
+              title = 'chore(release): promote staging to main';
+              await github.rest.pulls.update({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                pull_number: pr.number,
+                title,
+              });
+              validTitle = true;
+              autoFixedNote = ` (auto-formatted default branch title -> \`${title}\`)`;
+            }
 
             const uncheckedMatches = body.match(/^[ \t]*[-*]\s+\[\s\]/gm) || [];
             const checkedMatches = body.match(/^[ \t]*[-*]\s+\[[xX]\]/gm) || [];
