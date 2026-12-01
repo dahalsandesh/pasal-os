@@ -1,22 +1,31 @@
-# Cloudflare Pages + Render + Aiven Separation Guide
+# Cloudflare + Render + Aiven Production Setup Guide
 
-1. **Database (`Aiven PostgreSQL`):**
-   - Set `DATABASE_URL` in Render Environment Variables and GitHub Actions Secrets (`production` / repo).
-   - App automatically adapts `?sslmode=require` TLS cleanly in Node `pg` (`backend/src/lib/pg-ssl.ts`).
+## 1. Aiven PostgreSQL (Database)
+- Ensure service status shows **Running** (green) in Aiven Console (free services show the URI early before DNS finishes provisioning or when Powered Off).
+- Copy the **Service URI** and append `&connection_limit=5` (Aiven Free Tier enforces a strict `20` total connections cap; capping Prisma to 5 + PubSub max 2 ensures zero connection exhaustion across overlapping Render deploys).
+- Save `DATABASE_URL` inside:
+  - **GitHub -> Settings -> Environments -> `production` -> Secret `DATABASE_URL`**
+  - **Render -> `pasalos-api` -> Environment -> `DATABASE_URL`**
 
-2. **Backend (`Render Web Service`):**
-   - Import `infra/render/render.yaml` or configure Root Directory `backend`:
-     - Build Command: `npm ci && npx prisma generate && npm run build`
-     - Start Command: `npx prisma db push --skip-generate && node dist/server.js`
-     - Health Check Path: `/health`
-   - Keep-Alive Cron: `.github/workflows/keep-alive.yml` pings `vars.RENDER_HEALTH_URL` every **13 minutes** (inside Render's 15-minute free-tier idle timeout).
+## 2. Render Backend (`pasalos-api`)
+- Deploy from branch **`main`** (recommended production branch) using Blueprint `infra/render/render.yaml` or manual Web Service:
+  - **Root Directory:** `backend`
+  - **Build Command:** `npm ci && npx prisma generate && npm run build`
+  - **Start Command:** `npx prisma db push --skip-generate && node dist/server.js`
+  - **Health Check Path:** `/health`
+- Set Environment Variables in Render:
+  - `DATABASE_URL` = Aiven Postgres URI (`?sslmode=require&connection_limit=5`)
+  - `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET` = random 32+ char hex strings
+  - `CORS_ORIGIN` = `https://<your-worker-or-pages-domain>,http://localhost:3000`
+  - `SUPERADMIN_EMAILS` = `dahalsandesh55@gmail.com`
+  - `EMAIL_ENABLED` = `false`
+- Optional post-deploy: add your Render `/health` URL to **GitHub Variables** (`RENDER_HEALTH_URL`) so `keep-alive.yml` pings it every 13 minutes cleanly.
 
-3. **Frontend (`Cloudflare Pages`):**
-   - Root Directory: `frontend`
-   - Build Command: `BUILD_TARGET=cloudflare npm run build`
-   - Output Directory: `out`
-   - Env Var: `NEXT_PUBLIC_API_URL=https://<your-render-service>.onrender.com/api/v1`
-
-4. **Superadmin & Deferred Email:**
-   - Set `SUPERADMIN_EMAILS=dahalsandesh55@gmail.com` in Render env & GitHub Variables.
-   - `EMAIL_ENABLED=false` stays off while Superadmin handles direct member assignment (`/api/v1/admin/stores/:id/members/`) and password resets (`/api/v1/admin/users/:id/reset-password/`).
+## 3. Cloudflare Frontend (`Workers Builds: pasal-os` or Pages)
+- Deploy from branch **`main`** (`Production branch = main`).
+- In **Cloudflare Dashboard -> Workers & Pages -> `pasal-os` -> Settings -> Build**:
+  - **Root directory:** `/` (uses root `wrangler.toml`)
+  - **Build command:** `cd frontend && npm ci && BUILD_TARGET=cloudflare npm run build`
+  - **Deploy command:** `npx wrangler deploy`
+  - **Build Variable:** `NEXT_PUBLIC_API_URL` = `https://<your-render-service>.onrender.com/api/v1`
+- If using **Cloudflare Pages** instead of Workers: set **Root directory** = `frontend`, **Build command** = `BUILD_TARGET=cloudflare npm run build`, **Output directory** = `out`.
