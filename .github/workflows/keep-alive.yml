@@ -1,0 +1,26 @@
+name: Render Backend Keep-Alive
+
+# Render free tier sleeps after 15 minutes of inactivity.
+# Running every 13 minutes guarantees awake response times without burning build minutes.
+on:
+  schedule:
+    - cron: '*/13 * * * *'
+  workflow_dispatch:
+
+jobs:
+  ping-render-health:
+    name: Keep Render Backend Awake
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping RENDER_HEALTH_URL
+        env:
+          RENDER_HEALTH_URL: ${{ vars.RENDER_HEALTH_URL }}
+        run: |
+          if [ -z "$RENDER_HEALTH_URL" ]; then
+            echo "Notice: Repository variable RENDER_HEALTH_URL is not set yet. Set e.g. https://pasalos-api.onrender.com/health in GitHub Settings -> Variables -> Actions."
+            exit 0
+          fi
+          echo "Pinging $RENDER_HEALTH_URL..."
+          curl -fsSL --retry 2 --max-time 30 "$RENDER_HEALTH_URL"
+          echo ""
+          echo "Keep-alive ping succeeded."

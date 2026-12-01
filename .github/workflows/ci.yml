@@ -101,7 +101,6 @@ jobs:
     name: Android Mobile Tests & Build
     if: hashFiles('mobile/gradlew') != ''
     runs-on: ubuntu-latest
-    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -124,7 +123,6 @@ jobs:
   docker:
     name: Docker Compose Validation
     if: hashFiles('docker-compose.yml') != ''
-    runs-on: ubuntu-latest
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

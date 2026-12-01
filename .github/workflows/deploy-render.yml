@@ -1,0 +1,43 @@
+name: Sync DB & Trigger Render Deploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - 'infra/render/**'
+  workflow_dispatch:
+
+jobs:
+  migrate-and-deploy:
+    name: Push Schema & Notify Render Hook
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Push Prisma schema to Aiven PostgreSQL (if reachable)
+        if: secrets.DATABASE_URL != ''
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Run Prisma DB push against production DB
+        if: secrets.DATABASE_URL != ''
+        working-directory: backend
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        continue-on-error: true
+        run: |
+          npm ci --omit=dev
+          npx prisma db push --skip-generate --accept-data-loss=false
+
+      - name: Trigger Render Deploy Hook
+        if: secrets.RENDER_DEPLOY_HOOK_URL != ''
+        env:
+          HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          curl -fsS -X POST "$HOOK_URL"
+          echo "Triggered Render deployment hook."
