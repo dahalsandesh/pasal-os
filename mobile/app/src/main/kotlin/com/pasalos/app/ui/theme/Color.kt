@@ -2,17 +2,17 @@ package com.pasalos.app.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val ObsidianBg = Color(0xFF0F1115)
-val CharcoalSurface = Color(0xFF171B22)
-val SlateCard = Color(0xFF202631)
-val SlateBorder = Color(0xFF313A4A)
+val SurfaceCanvas = Color(0xFFF8FAFC)
+val CardSurface = Color(0xFFFFFFFF)
+val MutedSurface = Color(0xFFF1F5F9)
+val BorderSlate = Color(0xFFE2E8F0)
 
-val EmeraldLaser = Color(0xFF00E676)
-val EmeraldDim = Color(0xFF0E3825)
-val AmberPulse = Color(0xFFFFB300)
-val AmberDim = Color(0xFF3B2C0A)
-val CrimsonAlert = Color(0xFFFF4D67)
-val CyanInfo = Color(0xFF38BDF8)
+val BrandTeal = Color(0xFF0F766E)
+val BrandTealSoft = Color(0xFFF0FDFA)
+val ScanEmerald = Color(0xFF10B981)
+val AmberPulse = Color(0xFFD97706)
+val CrimsonAlert = Color(0xFFDC2626)
 
-val TextPrimary = Color(0xFFF3F6FA)
-val TextSecondary = Color(0xFF9AA5B8)
+val OverlayDark = Color(0xE60F172A)
+val TextPrimary = Color(0xFF0F172A)
+val TextSecondary = Color(0xFF64748B)

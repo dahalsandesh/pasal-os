@@ -8,10 +8,12 @@ import { MessageCircle, Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { SettlePartyModal } from "@/components/khata/SettlePartyModal";
 import { AppShell } from "@/components/layout/AppShell";
+import { useToast } from "@/components/ui/ToastProvider";
 import { apiFetch, getActiveStore, loadStoredSession } from "@/lib/api-client";
 import type { CustomerItem, StoreSummary, SupplierItem } from "@/lib/types";
 
 export default function KhataPage() {
+  const { notify } = useToast();
   const [store, setStore] = useState<StoreSummary | null>(null);
   const [tab, setTab] = useState<"customers" | "suppliers">("customers");
   const [customers, setCustomers] = useState<CustomerItem[]>([]);
@@ -51,13 +53,22 @@ export default function KhataPage() {
   const handleCreateParty = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newName.trim() || !store) return;
-    await apiFetch(tab === "customers" ? "/customers/" : "/suppliers/", {
-      method: "POST",
-      body: JSON.stringify({ name: newName.trim(), phone: newPhone.trim() }),
-    });
-    setNewName("");
-    setNewPhone("");
-    void loadParties(store);
+    try {
+      await apiFetch(tab === "customers" ? "/customers/" : "/suppliers/", {
+        method: "POST",
+        body: JSON.stringify({ name: newName.trim(), phone: newPhone.trim() }),
+      });
+      notify(
+        "success",
+        tab === "customers" ? "Customer added" : "Supplier added",
+        newName.trim(),
+      );
+      setNewName("");
+      setNewPhone("");
+      void loadParties(store);
+    } catch (err) {
+      notify("error", "Create failed", err instanceof Error ? err.message : "Could not add party");
+    }
   };
 
   return (
@@ -67,16 +78,16 @@ export default function KhataPage() {
         void loadParties(next);
       }}
     >
-      <div className="space-y-4">
+      <div className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex gap-2">
             <button
               type="button"
               onClick={() => setTab("customers")}
-              className={`rounded-xl px-3.5 py-2 text-xs font-bold ${
+              className={`rounded-lg px-4 py-2 text-xs font-semibold transition ${
                 tab === "customers"
-                  ? "bg-emerald-500 text-black"
-                  : "border border-[#2b3444] bg-[#161b22] text-[#9aa5b5]"
+                  ? "bg-[#0f766e] text-white shadow-xs"
+                  : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
               }`}
             >
               Customer Udharo ({customers.length})
@@ -85,10 +96,10 @@ export default function KhataPage() {
               <button
                 type="button"
                 onClick={() => setTab("suppliers")}
-                className={`rounded-xl px-3.5 py-2 text-xs font-bold ${
+                className={`rounded-lg px-4 py-2 text-xs font-semibold transition ${
                   tab === "suppliers"
-                    ? "bg-emerald-500 text-black"
-                    : "border border-[#2b3444] bg-[#161b22] text-[#9aa5b5]"
+                    ? "bg-[#0f766e] text-white shadow-xs"
+                    : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
                 }`}
               >
                 Supplier Sahuji ({suppliers.length})
@@ -102,102 +113,126 @@ export default function KhataPage() {
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               placeholder={tab === "customers" ? "Customer Name" : "Distributor / Sahuji"}
-              className="rounded-xl border border-[#2b3444] bg-[#161b22] px-3 py-1.5 text-white"
+              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 placeholder:text-slate-400 outline-none focus:border-teal-600"
             />
             <input
               value={newPhone}
               onChange={(e) => setNewPhone(e.target.value)}
               placeholder="Phone (98...)"
-              className="rounded-xl border border-[#2b3444] bg-[#161b22] px-3 py-1.5 text-white"
+              className="w-32 rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-slate-900 placeholder:text-slate-400 outline-none focus:border-teal-600"
             />
             <button
               type="submit"
-              className="flex items-center gap-1 rounded-xl bg-emerald-500 px-3 py-1.5 font-bold text-black"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0f766e] px-3.5 py-2 font-semibold text-white shadow-xs hover:bg-[#115e59]"
             >
               <Plus className="h-3.5 w-3.5" />
-              Add
+              Add Party
             </button>
           </form>
         </div>
 
         {tab === "customers" ? (
-          <div className="grid gap-3 md:grid-cols-2">
-            {customers.map((c) => (
-              <div
-                key={c.id}
-                className="flex items-center justify-between rounded-2xl border border-[#2b3444] bg-[#161b22] p-4"
-              >
-                <div>
-                  <div className="text-sm font-bold text-white">{c.name}</div>
-                  <div className="text-xs text-[#9aa5b5]">{c.phone || "No phone"}</div>
-                  <div className="mt-1 font-mono text-sm font-bold text-amber-400">
-                    Due: NPR {c.creditBalance}
-                  </div>
-                </div>
-                <div className="flex flex-col gap-1.5 text-xs">
-                  {c.phone && Number(c.creditBalance) > 0 && (
-                    <a
-                      href={c.whatsappReminderUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="flex items-center justify-center gap-1 rounded-lg bg-emerald-500/15 px-3 py-1.5 font-semibold text-emerald-400"
-                    >
-                      <MessageCircle className="h-3.5 w-3.5" />
-                      WhatsApp
-                    </a>
-                  )}
-                  <button
-                    type="button"
-                    disabled={Number(c.creditBalance) <= 0}
-                    onClick={() =>
-                      setSettling({
-                        kind: "customer",
-                        id: c.id,
-                        name: c.name,
-                        balance: c.creditBalance,
-                      })
-                    }
-                    className="rounded-lg border border-[#2b3444] bg-[#1d232d] px-3 py-1.5 font-semibold text-white disabled:opacity-40"
+          customers.length === 0 ? (
+            <EmptyLedger label="No credit customers added yet." />
+          ) : (
+            <div className="grid gap-3.5 md:grid-cols-2">
+              {customers.map((c) => {
+                const due = Number(c.creditBalance);
+                return (
+                  <div
+                    key={c.id}
+                    className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-xs"
                   >
-                    Receive Cash
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
+                    <div>
+                      <div className="text-sm font-semibold text-slate-900">{c.name}</div>
+                      <div className="mt-0.5 text-xs tabular-nums text-slate-500">
+                        {c.phone || "No phone"}
+                      </div>
+                      <div
+                        className={`mt-2 text-sm font-semibold tabular-nums ${
+                          due > 0 ? "text-amber-700" : "text-slate-400"
+                        }`}
+                      >
+                        Due: NPR {due.toFixed(2)}
+                      </div>
+                    </div>
+                    <div className="flex flex-col gap-2 text-xs">
+                      {c.phone && due > 0 && (
+                        <a
+                          href={c.whatsappReminderUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 font-semibold text-emerald-700 hover:bg-emerald-100"
+                        >
+                          <MessageCircle className="h-3.5 w-3.5" />
+                          WhatsApp
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        disabled={due <= 0}
+                        onClick={() =>
+                          setSettling({
+                            kind: "customer",
+                            id: c.id,
+                            name: c.name,
+                            balance: c.creditBalance,
+                          })
+                        }
+                        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        Receive Cash
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )
+        ) : suppliers.length === 0 ? (
+          <EmptyLedger label="No suppliers or distributors added yet." />
         ) : (
-          <div className="grid gap-3 md:grid-cols-2">
-            {suppliers.map((s) => (
-              <div
-                key={s.id}
-                className="flex items-center justify-between rounded-2xl border border-[#2b3444] bg-[#161b22] p-4"
-              >
-                <div>
-                  <div className="text-sm font-bold text-white">{s.name}</div>
-                  <div className="text-xs text-[#9aa5b5]">{s.phone || s.address || "Distributor"}</div>
-                  <div className="mt-1 font-mono text-sm font-bold text-sky-300">
-                    Payable: NPR {s.payableBalance}
+          <div className="grid gap-3.5 md:grid-cols-2">
+            {suppliers.map((s) => {
+              const payable = Number(s.payableBalance);
+              return (
+                <div
+                  key={s.id}
+                  className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-xs"
+                >
+                  <div>
+                    <div className="text-sm font-semibold text-slate-900">{s.name}</div>
+                    <div className="mt-0.5 text-xs text-slate-500">
+                      {s.phone || s.address || "Distributor"}
+                    </div>
+                    <div
+                      className={`mt-2 text-sm font-semibold tabular-nums ${
+                        payable > 0 ? "text-teal-700" : "text-slate-400"
+                      }`}
+                    >
+                      Payable: NPR {payable.toFixed(2)}
+                    </div>
                   </div>
+                  {store?.role === "OWNER" && (
+                    <button
+                      type="button"
+                      disabled={payable <= 0}
+                      onClick={() =>
+                        setSettling({
+                          kind: "supplier",
+                          id: s.id,
+                          name: s.name,
+                          balance: s.payableBalance,
+                        })
+                      }
+                      className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Pay Sahuji
+                    </button>
+                  )}
                 </div>
-                {store?.role === "OWNER" && (
-                  <button
-                    type="button"
-                    disabled={Number(s.payableBalance) <= 0}
-                    onClick={() =>
-                      setSettling({
-                        kind: "supplier",
-                        id: s.id,
-                        name: s.name,
-                        balance: s.payableBalance,
-                      })
-                    }
-                    className="rounded-lg border border-[#2b3444] bg-[#1d232d] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40"
-                  >
-                    Pay Sahuji
-                  </button>
-                )}
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
@@ -216,5 +251,13 @@ export default function KhataPage() {
         />
       )}
     </AppShell>
+  );
+}
+
+function EmptyLedger({ label }: { label: string }) {
+  return (
+    <div className="rounded-xl border border-dashed border-slate-300 bg-white py-12 text-center text-xs text-slate-500">
+      {label}
+    </div>
   );
 }

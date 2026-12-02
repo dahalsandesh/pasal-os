@@ -21,6 +21,9 @@ export interface AuthTokenBundle {
     currency: string;
     useBsDates: boolean;
     taxDisclaimer: string;
+    qrMerchantCode: string;
+    qrProviderLabel: string;
+    receiptFooter: string;
   }>;
 }
 
@@ -161,6 +164,9 @@ export async function issueTokenBundle(
       currency: m.store.currency,
       useBsDates: m.store.useBsDates,
       taxDisclaimer: m.store.taxDisclaimer,
+      qrMerchantCode: m.store.qrMerchantCode,
+      qrProviderLabel: m.store.qrProviderLabel,
+      receiptFooter: m.store.receiptFooter,
     })),
   };
 }

@@ -1,12 +1,14 @@
 "use client";
 
 /**
- * Print-ready 58mm / 80mm thermal estimate slip displaying Bikram Sambat + AD
- * dual dates, payment split, disclaimer, and subtle PasalOS branding.
+ * Clean 58mm / 80mm thermal estimate slip preview & print dialog showing dual
+ * Bikram Sambat + AD timestamps, line breakdown, tender split, and disclaimer.
  */
 import { Printer, X } from "lucide-react";
 import { useState } from "react";
+import { QrCodeGraphic } from "@/components/ui/CodeGraphics";
 import { adToBsParts } from "@/lib/bs-date";
+import { buildDynamicPaymentQrPayload } from "@/lib/qr-barcode";
 import type { SaleRecord, StoreSummary } from "@/lib/types";
 
 export function ThermalSlipModal({
@@ -22,60 +24,61 @@ export function ThermalSlipModal({
   const dualDate = adToBsParts(sale.createdAt);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-      <div className="flex max-h-[90vh] w-full max-w-md flex-col rounded-2xl border border-[#2b3444] bg-[#161b22] p-4 shadow-2xl">
-        <div className="no-print mb-3 flex items-center justify-between border-b border-[#2b3444] pb-3">
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setPaperWidth("58mm")}
-              className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${
-                paperWidth === "58mm" ? "bg-emerald-500 text-black" : "bg-[#1d232d] text-[#9aa5b5]"
-              }`}
-            >
-              58mm Roll
-            </button>
-            <button
-              onClick={() => setPaperWidth("80mm")}
-              className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${
-                paperWidth === "80mm" ? "bg-emerald-500 text-black" : "bg-[#1d232d] text-[#9aa5b5]"
-              }`}
-            >
-              80mm Roll
-            </button>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+      <div className="flex max-h-[90vh] w-full max-w-md flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl">
+        <div className="no-print mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
+          <div className="flex items-center gap-1.5">
+            {(["58mm", "80mm"] as const).map((w) => (
+              <button
+                key={w}
+                type="button"
+                onClick={() => setPaperWidth(w)}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                  paperWidth === w
+                    ? "bg-teal-700 text-white"
+                    : "border border-slate-200 bg-slate-50 text-slate-600"
+                }`}
+              >
+                {w} Roll
+              </button>
+            ))}
           </div>
           <div className="flex items-center gap-2">
             <button
+              type="button"
               onClick={() => window.print()}
-              className="flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-bold text-black"
+              className="flex items-center gap-1.5 rounded-lg bg-teal-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-teal-800"
             >
               <Printer className="h-3.5 w-3.5" />
               Print Slip
             </button>
             <button
+              type="button"
               onClick={onClose}
-              className="rounded-lg border border-[#2b3444] p-1.5 text-[#9aa5b5] hover:text-white"
+              aria-label="Close slip preview"
+              className="rounded-lg border border-slate-200 p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
         </div>
 
-        <div className="overflow-y-auto">
+        <div className="overflow-y-auto rounded-xl bg-slate-100 p-4">
           <div
-            className="thermal-slip mx-auto rounded-lg bg-white p-4 font-mono text-[12px] text-black"
+            className="thermal-slip mx-auto rounded-lg border border-slate-200 bg-white p-4 font-mono text-[12px] text-slate-900 shadow-xs"
             style={{ maxWidth: paperWidth === "58mm" ? "230px" : "310px" }}
           >
-            <div className="border-b border-dashed border-gray-400 pb-2 text-center">
+            <div className="border-b border-dashed border-slate-300 pb-2 text-center">
               <div className="text-sm font-bold uppercase">{store.storeName}</div>
               <div>Estimate Slip #{sale.invoiceNumber}</div>
               {store.useBsDates && <div>{dualDate.bsFormatted}</div>}
-              <div className="text-[11px] text-gray-600">{dualDate.adFormatted}</div>
+              <div className="text-[11px] text-slate-600">{dualDate.adFormatted}</div>
               {sale.customer && <div>Customer: {sale.customer.name}</div>}
             </div>
 
             <table className="my-2 w-full text-[11px]">
               <thead>
-                <tr className="border-b border-dashed border-gray-400 text-left">
+                <tr className="border-b border-dashed border-slate-300 text-left">
                   <th className="py-1">Item</th>
                   <th className="py-1 text-right">Qty</th>
                   <th className="py-1 text-right">Amt</th>
@@ -92,7 +95,7 @@ export function ThermalSlipModal({
               </tbody>
             </table>
 
-            <div className="space-y-0.5 border-t border-dashed border-gray-400 pt-2 text-[11px]">
+            <div className="space-y-0.5 border-t border-dashed border-slate-300 pt-2 text-[11px]">
               <div className="flex justify-between">
                 <span>Subtotal</span>
                 <span>NPR {Number(sale.subtotal).toFixed(2)}</span>
@@ -100,19 +103,43 @@ export function ThermalSlipModal({
               {Number(sale.discount) > 0 && (
                 <div className="flex justify-between">
                   <span>Discount</span>
-                  <span>-{Number(sale.discount).toFixed(2)}</span>
+                  <span>-NPR {Number(sale.discount).toFixed(2)}</span>
                 </div>
               )}
               <div className="flex justify-between text-xs font-bold">
-                <span>TOTAL</span>
+                <span>Grand Total</span>
                 <span>NPR {Number(sale.totalAmount).toFixed(2)}</span>
               </div>
-              <div className="pt-1 text-[10px] text-gray-700">Payment: {sale.paymentMethod}</div>
+              <div className="flex justify-between text-[10px] text-slate-600">
+                <span>Payment ({sale.paymentMethod})</span>
+                <span>
+                  C:{Number(sale.cashAmount)} Q:{Number(sale.digitalAmount)} U:{Number(sale.creditAmount)}
+                </span>
+              </div>
             </div>
 
-            <div className="mt-3 border-t border-dashed border-gray-400 pt-2 text-center text-[10px] text-gray-600">
-              <div>{store.taxDisclaimer}</div>
-              <div className="mt-1 font-semibold">Powered by PasalOS · Sandesh Dahal</div>
+            <div className="mt-3 border-t border-dashed border-slate-300 pt-2 text-center text-[10px] text-slate-600">
+              {Number(sale.digitalAmount) > 0 && (
+                <div className="my-2 flex flex-col items-center">
+                  <QrCodeGraphic
+                    value={buildDynamicPaymentQrPayload({
+                      storeName: store.storeName,
+                      merchantCode: store.qrMerchantCode,
+                      providerLabel: store.qrProviderLabel,
+                      amountNpr: Number(sale.digitalAmount),
+                      reference: `INV-${sale.invoiceNumber}`,
+                    })}
+                    size={76}
+                    label="Receipt Payment QR"
+                  />
+                  <span className="mt-1 text-[9px] text-slate-500">
+                    {store.qrProviderLabel || "Fonepay / NepalQR"} Ref #{sale.invoiceNumber}
+                  </span>
+                </div>
+              )}
+              <p>{store.taxDisclaimer}</p>
+              {store.receiptFooter && <p className="mt-1 text-slate-700">{store.receiptFooter}</p>}
+              <p className="mt-1 font-semibold">Powered by PasalOS</p>
             </div>
           </div>
         </div>

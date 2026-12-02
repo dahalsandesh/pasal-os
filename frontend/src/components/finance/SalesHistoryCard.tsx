@@ -18,64 +18,79 @@ export function SalesHistoryCard({
   onVoid: (saleId: string) => Promise<void>;
 }) {
   return (
-    <div className="rounded-2xl border border-[#2b3444] bg-[#161b22] p-4">
-      <h3 className="mb-3 text-sm font-bold text-white">Recent Estimates / Sales</h3>
+    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
+      <div className="border-b border-slate-200 px-5 py-3.5">
+        <h3 className="text-sm font-semibold text-slate-900">Recent Estimates / Sales</h3>
+      </div>
+
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs">
-          <thead className="border-b border-[#2b3444] text-[11px] uppercase text-[#9aa5b5]">
+          <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
             <tr>
-              <th className="py-2 pr-3">#</th>
-              <th className="py-2 pr-3">Method / Source</th>
-              <th className="py-2 pr-3">Status</th>
-              <th className="py-2 pr-3 text-right">Total NPR</th>
-              <th className="py-2 text-right">Actions</th>
+              <th className="px-5 py-3">Bill #</th>
+              <th className="px-4 py-3">Method / Channel</th>
+              <th className="px-4 py-3">Status</th>
+              <th className="px-4 py-3 text-right">Total NPR</th>
+              <th className="px-5 py-3 text-right">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#2b3444]">
-            {sales.slice(0, 20).map((s) => (
-              <tr key={s.id}>
-                <td className="py-2 pr-3 font-mono font-bold text-white">#{s.invoiceNumber}</td>
-                <td className="py-2 pr-3 text-[#9aa5b5]">
-                  {s.paymentMethod} • {s.source}
-                </td>
-                <td className="py-2 pr-3">
-                  <span
-                    className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
-                      s.status === "VOIDED"
-                        ? "bg-rose-500/20 text-rose-300"
-                        : "bg-emerald-500/15 text-emerald-400"
-                    }`}
-                  >
-                    {s.status}
-                  </span>
-                </td>
-                <td className="py-2 pr-3 text-right font-mono font-bold text-white">
-                  {Number(s.totalAmount).toFixed(2)}
-                </td>
-                <td className="py-2 text-right">
-                  <div className="inline-flex gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => onPrint(s)}
-                      className="rounded-lg border border-[#2b3444] bg-[#1d232d] p-1.5 text-white"
-                      title="Print Estimate"
-                    >
-                      <Printer className="h-3.5 w-3.5" />
-                    </button>
-                    {role === "OWNER" && s.status === "COMPLETED" && (
-                      <button
-                        type="button"
-                        onClick={() => onVoid(s.id)}
-                        className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-1.5 text-rose-300"
-                        title="Atomic Void Sale"
-                      >
-                        <RotateCcw className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-                  </div>
+          <tbody className="divide-y divide-slate-200">
+            {sales.length === 0 ? (
+              <tr>
+                <td colSpan={5} className="px-5 py-10 text-center text-slate-500">
+                  No completed sales recorded yet.
                 </td>
               </tr>
-            ))}
+            ) : (
+              sales.slice(0, 20).map((s) => (
+                <tr key={s.id} className="hover:bg-slate-50/80">
+                  <td className="px-5 py-3 font-medium tabular-nums text-slate-900">
+                    #{s.invoiceNumber}
+                  </td>
+                  <td className="px-4 py-3 text-slate-600">
+                    {s.paymentMethod} • {s.source}
+                  </td>
+                  <td className="px-4 py-3">
+                    <span
+                      className={`inline-flex rounded-md border px-2 py-0.5 text-[10px] font-semibold ${
+                        s.status === "VOIDED"
+                          ? "border-rose-200 bg-rose-50 text-rose-700"
+                          : "border-emerald-200 bg-emerald-50 text-emerald-700"
+                      }`}
+                    >
+                      {s.status}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 text-right font-semibold tabular-nums text-slate-900">
+                    {Number(s.totalAmount).toFixed(2)}
+                  </td>
+                  <td className="px-5 py-3 text-right">
+                    <div className="inline-flex gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => onPrint(s)}
+                        aria-label="Print Estimate"
+                        title="Print Estimate"
+                        className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                      >
+                        <Printer className="h-3.5 w-3.5" />
+                      </button>
+                      {role === "OWNER" && s.status === "COMPLETED" && (
+                        <button
+                          type="button"
+                          onClick={() => void onVoid(s.id)}
+                          aria-label="Atomic Void Sale"
+                          title="Atomic Void Sale"
+                          className="rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-rose-700 hover:bg-rose-100"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </div>

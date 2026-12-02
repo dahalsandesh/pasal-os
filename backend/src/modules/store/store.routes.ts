@@ -1,9 +1,11 @@
 /**
- * Store settings and staff membership management routes guarded by OWNER RBAC.
+ * Store settings, dynamic payment QR configuration, storage capability status,
+ * and staff membership management routes guarded by OWNER RBAC.
  */
 import bcrypt from "bcryptjs";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { getEnv } from "../../config/env.js";
 import { conflict, notFound } from "../../lib/errors.js";
 import { prisma } from "../../lib/prisma.js";
 import { authenticate } from "../../middleware/auth.js";
@@ -16,6 +18,9 @@ const UpdateStoreSchema = z.object({
   address: z.string().max(200).optional(),
   useBsDates: z.boolean().optional(),
   taxDisclaimer: z.string().min(1).max(240).optional(),
+  qrMerchantCode: z.string().max(180).optional(),
+  qrProviderLabel: z.string().min(1).max(60).optional(),
+  receiptFooter: z.string().max(240).optional(),
 });
 
 const AddStaffSchema = z.object({
@@ -43,7 +48,18 @@ export async function storeRoutes(server: FastifyInstance): Promise<void> {
             })
           : [];
 
-      return { store, role, members };
+      const env = getEnv();
+      return {
+        store,
+        role,
+        members,
+        storage: {
+          bucket: env.R2_BUCKET || "pasal-os",
+          region: env.R2_REGION || "apac",
+          r2Configured: Boolean(env.R2_ENDPOINT),
+          externalUrlPreferred: true,
+        },
+      };
     },
   );
 

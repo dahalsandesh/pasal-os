@@ -25,6 +25,8 @@ export interface ProductCreateInput {
   isMenuItem?: boolean;
   rackLocation?: string;
   genericComposition?: string;
+  manufacturer?: string;
+  imageUrl?: string;
   initialBatchNumber?: string;
   initialExpiryDate?: string;
 }
@@ -58,6 +60,8 @@ export function serializeProduct(
     isMenuItem: product.isMenuItem,
     rackLocation: product.rackLocation,
     genericComposition: product.genericComposition,
+    manufacturer: product.manufacturer,
+    imageUrl: product.imageUrl,
     nearestExpiryDate: nearestActive ? nearestActive.expiryDate.toISOString().slice(0, 10) : null,
     hasExpiredStock: hasExpired,
   };
@@ -158,6 +162,8 @@ export async function createStoreProduct(params: {
         isMenuItem: params.input.isMenuItem ?? false,
         rackLocation: params.input.rackLocation?.trim() ?? "",
         genericComposition: params.input.genericComposition?.trim() ?? "",
+        manufacturer: params.input.manufacturer?.trim() ?? "",
+        imageUrl: params.input.imageUrl?.trim() ?? "",
       },
     });
 
@@ -192,8 +198,10 @@ export async function createStoreProduct(params: {
         create: {
           barcode,
           name: product.name,
+          brand: params.input.manufacturer?.trim() ?? "",
           category: product.category,
           baseUnit: product.baseUnit,
+          imageUrl: product.imageUrl,
           originCountry: decodeGs1OriginCountry(barcode),
         },
       });
@@ -233,6 +241,8 @@ export async function updateStoreProduct(params: {
       ...(params.data.genericComposition !== undefined
         ? { genericComposition: params.data.genericComposition.trim() }
         : {}),
+      ...(params.data.manufacturer !== undefined ? { manufacturer: params.data.manufacturer.trim() } : {}),
+      ...(params.data.imageUrl !== undefined ? { imageUrl: params.data.imageUrl.trim() } : {}),
     },
   });
 

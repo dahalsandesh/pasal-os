@@ -25,6 +25,10 @@ const EnvSchema = z.object({
     .string()
     .optional()
     .transform((v) => v === "true" || v === "1"),
+  R2_ENDPOINT: z.string().default(""),
+  R2_BUCKET: z.string().default("pasal-os"),
+  R2_REGION: z.string().default("apac"),
+  R2_PUBLIC_URL: z.string().default(""),
 });
 
 export type AppEnv = z.infer<typeof EnvSchema>;

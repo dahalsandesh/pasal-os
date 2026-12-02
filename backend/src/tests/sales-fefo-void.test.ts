@@ -171,4 +171,58 @@ describe("Sales Checkout, Pharmacy FEFO & Atomic Void", () => {
     expect(secondVoid.statusCode).toBe(400);
     expect(secondVoid.json().error).toBe("ALREADY_VOIDED");
   });
+
+  it("writes off damaged/expired pharmacy batches, saves product image URLs, and updates store QR config", async () => {
+    const auth = await registerFixture(app, "adj@test.np", "Pulse Care Pharmacy", "PHARMACY");
+    const dayMs = 24 * 60 * 60 * 1000;
+    const expiredDate = new Date(Date.now() - 5 * dayMs).toISOString().slice(0, 10);
+
+    const prodRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/products/",
+      headers: auth.headers,
+      payload: {
+        sku: "PH-99",
+        name: "Vitamin D3 Drop",
+        costPrice: 50,
+        sellingPrice: 80,
+        totalStock: 10,
+        manufacturer: "Nepal Pharma",
+        imageUrl: "https://cdn.example.com/vit-d3.png",
+        initialBatchNumber: "VD-OLD",
+        initialExpiryDate: expiredDate,
+      },
+    });
+    expect(prodRes.statusCode).toBe(201);
+    const prod = prodRes.json() as { id: string; imageUrl: string; manufacturer: string };
+    expect(prod.imageUrl).toBe("https://cdn.example.com/vit-d3.png");
+    expect(prod.manufacturer).toBe("Nepal Pharma");
+
+    const batchesRes = await app.inject({
+      method: "GET",
+      url: `/api/v1/products/${prod.id}/batches/`,
+      headers: auth.headers,
+    });
+    const batchId = (batchesRes.json() as { batches: Array<{ id: string }> }).batches[0]!.id;
+
+    const adjRes = await app.inject({
+      method: "POST",
+      url: `/api/v1/products/${prod.id}/adjust-stock/`,
+      headers: auth.headers,
+      payload: { batchId, quantity: 4, reason: "EXPIRED", notes: "Removed from shelf" },
+    });
+    expect(adjRes.statusCode).toBe(200);
+    expect(adjRes.json().totalStock).toBe("6.00");
+
+    const storePatch = await app.inject({
+      method: "PATCH",
+      url: "/api/v1/store/settings/",
+      headers: auth.headers,
+      payload: { qrMerchantCode: "NPQR:PULSE-99", qrProviderLabel: "eSewa QR" },
+    });
+    expect(storePatch.statusCode).toBe(200);
+    expect((storePatch.json() as { store: { qrMerchantCode: string } }).store.qrMerchantCode).toBe(
+      "NPQR:PULSE-99",
+    );
+  });
 });

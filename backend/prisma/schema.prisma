@@ -83,6 +83,9 @@ model Store {
   currency        String              @default("NPR")
   useBsDates      Boolean             @default(true)
   taxDisclaimer   String              @default("Estimate / Internal Sales Memo — Not a VAT Tax Invoice")
+  qrMerchantCode  String              @default("")
+  qrProviderLabel String              @default("Fonepay / NepalQR")
+  receiptFooter   String              @default("Thank you for shopping with us!")
   nextInvoiceSeq  Int                 @default(1)
   createdAt       DateTime            @default(now())
 
@@ -122,6 +125,7 @@ model GlobalBarcodeCatalog {
   brand         String   @default("")
   category      String   @default("")
   baseUnit      String   @default("pcs")
+  imageUrl      String   @default("")
   originCountry String   @default("")
   verifiedCount Int      @default(1)
   updatedAt     DateTime @updatedAt
@@ -160,6 +164,8 @@ model Product {
   isMenuItem         Boolean         @default(false)
   rackLocation       String          @default("")
   genericComposition String          @default("")
+  manufacturer       String          @default("")
+  imageUrl           String          @default("")
   createdAt          DateTime        @default(now())
   updatedAt          DateTime        @updatedAt
 

@@ -2,15 +2,17 @@
 
 /**
  * Inventory catalog view supporting sector-aware filters (Pharmacy Expiry vs Cafe Menu),
- * live search, Stock-In logging, CSV import, and role-safe cost column visibility.
+ * product thumbnails, edit modals, Stock-In, CSV import, and Barcode/QR label printing.
  */
-import { Boxes, Plus, Search, Upload } from "lucide-react";
+import { Boxes, Pencil, Plus, QrCode, Search, Upload } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { CsvImportModal } from "@/components/inventory/CsvImportModal";
+import { LabelPrintModal } from "@/components/inventory/LabelPrintModal";
 import { ProductBatchesModal } from "@/components/inventory/ProductBatchesModal";
 import { ProductCreateModal } from "@/components/inventory/ProductCreateModal";
 import { QuickStockInModal } from "@/components/inventory/QuickStockInModal";
 import { AppShell } from "@/components/layout/AppShell";
+import { ProductThumb } from "@/components/ui/CodeGraphics";
 import { apiFetch, getActiveStore, loadStoredSession } from "@/lib/api-client";
 import type { ProductItem, StoreSummary, SupplierItem } from "@/lib/types";
 
@@ -22,10 +24,11 @@ export default function InventoryPage() {
   const [suppliers, setSuppliers] = useState<SupplierItem[]>([]);
   const [filter, setFilter] = useState<InvFilter>("all");
   const [query, setQuery] = useState("");
-  const [showCreate, setShowCreate] = useState(false);
+  const [modalProduct, setModalProduct] = useState<ProductItem | "new" | null>(null);
   const [showStockIn, setShowStockIn] = useState(false);
   const [showCsv, setShowCsv] = useState(false);
   const [batchProduct, setBatchProduct] = useState<ProductItem | null>(null);
+  const [labelProduct, setLabelProduct] = useState<ProductItem | null>(null);
 
   const loadData = useCallback(async (active: StoreSummary, f: InvFilter, q: string) => {
     const params = new URLSearchParams({ filter: f });
@@ -47,11 +50,17 @@ export default function InventoryPage() {
   }, [filter, query, loadData]);
 
   const canManage = store?.role !== "CASHIER";
+  const expiredCount = items.filter((p) => p.hasExpiredStock).length;
+  const lowCount = items.filter((p) => Number(p.totalStock) <= Number(p.lowStockThreshold)).length;
   const filterTabs: Array<{ id: InvFilter; label: string; show: boolean }> = [
     { id: "all", label: "All Items", show: true },
-    { id: "low_stock", label: "Low Stock", show: true },
+    { id: "low_stock", label: `Low Stock (${lowCount})`, show: true },
     { id: "expiring_soon", label: "Expiring 60d", show: store?.sector === "PHARMACY" },
-    { id: "expired", label: "Expired Batches", show: store?.sector === "PHARMACY" },
+    {
+      id: "expired",
+      label: expiredCount > 0 ? `Expired (${expiredCount})` : "Expired Batches",
+      show: store?.sector === "PHARMACY",
+    },
     { id: "menu_only", label: "Cafe Menu", show: store?.sector === "CAFE" },
   ];
 
@@ -63,9 +72,9 @@ export default function InventoryPage() {
         void loadData(next, "all", query);
       }}
     >
-      <div className="space-y-4">
+      <div className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
             {filterTabs
               .filter((t) => t.show)
               .map((tab) => (
@@ -73,10 +82,10 @@ export default function InventoryPage() {
                   key={tab.id}
                   type="button"
                   onClick={() => setFilter(tab.id)}
-                  className={`rounded-xl px-3 py-1.5 text-xs font-semibold ${
+                  className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
                     filter === tab.id
-                      ? "bg-emerald-500 text-black"
-                      : "border border-[#2b3444] bg-[#161b22] text-[#9aa5b5]"
+                      ? "bg-[#0f766e] text-white shadow-xs"
+                      : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
                   }`}
                 >
                   {tab.label}
@@ -89,115 +98,159 @@ export default function InventoryPage() {
               <button
                 type="button"
                 onClick={() => setShowStockIn(true)}
-                className="flex items-center gap-1.5 rounded-xl bg-sky-500 px-3 py-1.5 text-xs font-bold text-black"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50"
               >
-                <Boxes className="h-3.5 w-3.5" />
+                <Boxes className="h-3.5 w-3.5 text-teal-700" />
                 Stock-In
               </button>
               <button
                 type="button"
                 onClick={() => setShowCsv(true)}
-                className="flex items-center gap-1.5 rounded-xl border border-[#2b3444] bg-[#161b22] px-3 py-1.5 text-xs text-white"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50"
               >
-                <Upload className="h-3.5 w-3.5" />
+                <Upload className="h-3.5 w-3.5 text-slate-500" />
                 CSV
               </button>
               <button
                 type="button"
-                onClick={() => setShowCreate(true)}
-                className="flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3 py-1.5 text-xs font-bold text-black"
+                onClick={() => setModalProduct("new")}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#0f766e] px-3.5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#115e59]"
               >
                 <Plus className="h-3.5 w-3.5" />
-                Product
+                Add Product
               </button>
             </div>
           )}
         </div>
 
-        <div className="flex items-center gap-2 rounded-xl border border-[#2b3444] bg-[#161b22] px-3.5 py-2">
-          <Search className="h-4 w-4 text-[#9aa5b5]" />
+        <div className="flex h-10 items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3.5 shadow-xs focus-within:border-teal-600">
+          <Search className="h-4 w-4 text-slate-400" />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Filter by product name, SKU, barcode..."
-            className="w-full bg-transparent text-xs text-white outline-none"
+            placeholder="Filter by product name, SKU, barcode, or composition..."
+            className="w-full bg-transparent text-xs text-slate-900 placeholder:text-slate-400 outline-none"
           />
         </div>
 
-        <div className="overflow-x-auto rounded-2xl border border-[#2b3444] bg-[#161b22]">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-[#2b3444] text-[11px] uppercase text-[#9aa5b5]">
-              <tr>
-                <th className="px-4 py-3">Item / SKU</th>
-                <th className="px-4 py-3">Barcode</th>
-                <th className="px-4 py-3 text-right">Stock</th>
-                {store?.role !== "CASHIER" && <th className="px-4 py-3 text-right">Cost</th>}
-                <th className="px-4 py-3 text-right">Sell NPR</th>
-                {store?.sector === "PHARMACY" && <th className="px-4 py-3">Next Expiry</th>}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#2b3444]">
-              {items.map((p) => {
-                const low = Number(p.totalStock) <= Number(p.lowStockThreshold);
-                return (
-                  <tr key={p.id} className="hover:bg-[#1d232d]/60">
-                    <td className="px-4 py-2.5">
-                      <div className="font-semibold text-white">{p.name}</div>
-                      <div className="text-[11px] text-[#9aa5b5]">
-                        {p.sku} • {p.category}
-                      </div>
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                <tr>
+                  <th className="px-5 py-3">Item / SKU</th>
+                  <th className="px-4 py-3">Barcode</th>
+                  <th className="px-4 py-3 text-right">Stock</th>
+                  {store?.role !== "CASHIER" && <th className="px-4 py-3 text-right">Cost NPR</th>}
+                  <th className="px-4 py-3 text-right">Sell NPR</th>
+                  {store?.sector === "PHARMACY" && <th className="px-4 py-3">Next Expiry</th>}
+                  <th className="px-5 py-3 text-right">Tools</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {items.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="px-5 py-12 text-center text-xs text-slate-500">
+                      No products matched this filter. Add items or record Stock-In above.
                     </td>
-                    <td className="px-4 py-2.5 font-mono text-[11px] text-[#9aa5b5]">
-                      {p.barcode || "—"}
-                    </td>
-                    <td
-                      className={`px-4 py-2.5 text-right font-mono font-bold ${
-                        low ? "text-amber-400" : "text-emerald-400"
-                      }`}
-                    >
-                      {Number(p.totalStock)} {p.baseUnit}
-                    </td>
-                    {store?.role !== "CASHIER" && (
-                      <td className="px-4 py-2.5 text-right font-mono text-[#9aa5b5]">
-                        {p.costPrice ? Number(p.costPrice).toFixed(2) : "—"}
-                      </td>
-                    )}
-                    <td className="px-4 py-2.5 text-right font-mono font-bold text-white">
-                      {Number(p.sellingPrice).toFixed(2)}
-                    </td>
-                    {store?.sector === "PHARMACY" && (
-                      <td className="px-4 py-2.5">
-                        <button
-                          type="button"
-                          onClick={() => setBatchProduct(p)}
-                          className={`rounded-lg px-2 py-1 text-[11px] font-semibold ${
-                            p.hasExpiredStock
-                              ? "bg-rose-500/20 text-rose-300"
-                              : "bg-sky-500/15 text-sky-300"
-                          }`}
-                        >
-                          {p.nearestExpiryDate
-                            ? new Date(p.nearestExpiryDate).toLocaleDateString()
-                            : "View Batches"}
-                        </button>
-                      </td>
-                    )}
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                ) : (
+                  items.map((p) => {
+                    const low = Number(p.totalStock) <= Number(p.lowStockThreshold);
+                    return (
+                      <tr key={p.id} className="hover:bg-slate-50/80">
+                        <td className="px-5 py-3">
+                          <div className="flex items-center gap-3">
+                            <ProductThumb imageUrl={p.imageUrl} name={p.name} />
+                            <div>
+                              <div className="font-semibold text-slate-900">{p.name}</div>
+                              <div className="mt-0.5 text-[11px] text-slate-500">
+                                <span className="font-mono">{p.sku}</span> • {p.category}
+                                {p.manufacturer ? ` • ${p.manufacturer}` : ""}
+                                {p.genericComposition ? ` • ${p.genericComposition}` : ""}
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 font-mono text-[11px] tabular-nums text-slate-500">
+                          {p.barcode || "—"}
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <span
+                            className={`inline-flex rounded-md border px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+                              low
+                                ? "border-amber-200 bg-amber-50 text-amber-800"
+                                : "border-emerald-200 bg-emerald-50 text-emerald-700"
+                            }`}
+                          >
+                            {Number(p.totalStock)} {p.baseUnit}
+                          </span>
+                        </td>
+                        {store?.role !== "CASHIER" && (
+                          <td className="px-4 py-3 text-right tabular-nums text-slate-600">
+                            {p.costPrice ? Number(p.costPrice).toFixed(2) : "—"}
+                          </td>
+                        )}
+                        <td className="px-4 py-3 text-right font-semibold tabular-nums text-slate-900">
+                          {Number(p.sellingPrice).toFixed(2)}
+                        </td>
+                        {store?.sector === "PHARMACY" && (
+                          <td className="px-4 py-3">
+                            <button
+                              type="button"
+                              onClick={() => setBatchProduct(p)}
+                              className={`rounded-md border px-2.5 py-1 text-[11px] font-semibold ${
+                                p.hasExpiredStock
+                                  ? "border-rose-200 bg-rose-50 text-rose-700"
+                                  : "border-teal-200 bg-teal-50 text-teal-700 hover:bg-teal-100"
+                              }`}
+                            >
+                              {p.nearestExpiryDate
+                                ? new Date(p.nearestExpiryDate).toLocaleDateString()
+                                : "View Batches"}
+                            </button>
+                          </td>
+                        )}
+                        <td className="px-5 py-3 text-right">
+                          <div className="inline-flex gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setLabelProduct(p)}
+                              aria-label="Print Barcode / QR Label"
+                              title="Print Barcode & QR Label"
+                              className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-50 hover:text-teal-700"
+                            >
+                              <QrCode className="h-3.5 w-3.5" />
+                            </button>
+                            {canManage && (
+                              <button
+                                type="button"
+                                onClick={() => setModalProduct(p)}
+                                aria-label="Edit Product"
+                                title="Edit Product & Image URL"
+                                className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
 
-      {showCreate && store && (
+      {modalProduct && store && (
         <ProductCreateModal
           sector={store.sector}
-          onCreated={() => {
-            setShowCreate(false);
-            void loadData(store, filter, query);
-          }}
-          onClose={() => setShowCreate(false)}
+          editingProduct={modalProduct === "new" ? null : modalProduct}
+          onCreated={() => { setModalProduct(null); void loadData(store, filter, query); }}
+          onClose={() => setModalProduct(null)}
         />
       )}
       {showStockIn && store && (
@@ -205,24 +258,26 @@ export default function InventoryPage() {
           sector={store.sector}
           products={items}
           suppliers={suppliers}
-          onSuccess={() => {
-            setShowStockIn(false);
-            void loadData(store, filter, query);
-          }}
+          onSuccess={() => { setShowStockIn(false); void loadData(store, filter, query); }}
           onClose={() => setShowStockIn(false)}
         />
       )}
       {showCsv && store && (
         <CsvImportModal
-          onImported={() => {
-            setShowCsv(false);
-            void loadData(store, filter, query);
-          }}
+          onImported={() => { setShowCsv(false); void loadData(store, filter, query); }}
           onClose={() => setShowCsv(false)}
         />
       )}
-      {batchProduct && (
-        <ProductBatchesModal product={batchProduct} onClose={() => setBatchProduct(null)} />
+      {batchProduct && store && (
+        <ProductBatchesModal
+          product={batchProduct}
+          canManage={canManage}
+          onAdjusted={() => void loadData(store, filter, query)}
+          onClose={() => setBatchProduct(null)}
+        />
+      )}
+      {labelProduct && store && (
+        <LabelPrintModal product={labelProduct} storeName={store.storeName} onClose={() => setLabelProduct(null)} />
       )}
     </AppShell>
   );

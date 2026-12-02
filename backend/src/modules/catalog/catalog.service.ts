@@ -29,6 +29,8 @@ export interface BarcodeLookupResult {
     totalStock: string;
     lowStockThreshold: string;
     genericComposition: string;
+    manufacturer: string;
+    imageUrl: string;
     rackLocation: string;
     nearestExpiryDate: string | null;
     hasExpiredStock: boolean;
@@ -38,6 +40,7 @@ export interface BarcodeLookupResult {
     brand: string;
     category: string;
     baseUnit: string;
+    imageUrl: string;
   } | null;
 }
 
@@ -89,6 +92,8 @@ export async function lookupStoreBarcode(params: {
         totalStock: product.totalStock.toFixed(2),
         lowStockThreshold: product.lowStockThreshold.toFixed(2),
         genericComposition: product.genericComposition,
+        manufacturer: product.manufacturer,
+        imageUrl: product.imageUrl,
         rackLocation: product.rackLocation,
         nearestExpiryDate: activeBatch ? activeBatch.expiryDate.toISOString().slice(0, 10) : null,
         hasExpiredStock,
@@ -110,6 +115,7 @@ export async function lookupStoreBarcode(params: {
         brand: globalHit.brand,
         category: globalHit.category,
         baseUnit: globalHit.baseUnit,
+        imageUrl: globalHit.imageUrl,
       },
     };
   }
@@ -117,17 +123,20 @@ export async function lookupStoreBarcode(params: {
   if (params.allowExternal !== false) {
     const offHit = await lookupOpenFoodFacts(code);
     if (offHit) {
-      // Cache non-sensitive global metadata safely for faster offline-first hits next time
       await prisma.globalBarcodeCatalog
         .upsert({
           where: { barcode: code },
-          update: { verifiedCount: { increment: 1 } },
+          update: {
+            verifiedCount: { increment: 1 },
+            ...(offHit.imageUrl ? { imageUrl: offHit.imageUrl } : {}),
+          },
           create: {
             barcode: code,
             name: offHit.name,
             brand: offHit.brand,
             category: offHit.category,
             baseUnit: offHit.baseUnit,
+            imageUrl: offHit.imageUrl,
             originCountry: gs1OriginCountry,
           },
         })
@@ -144,6 +153,7 @@ export async function lookupStoreBarcode(params: {
           brand: offHit.brand,
           category: offHit.category,
           baseUnit: offHit.baseUnit,
+          imageUrl: offHit.imageUrl,
         },
       };
     }

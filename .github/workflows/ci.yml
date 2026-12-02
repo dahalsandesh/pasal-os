@@ -2,10 +2,10 @@ name: CI Suite
 
 on:
   push:
-    branches: [main]
+    branches: [develop, main]
     paths-ignore: ['docs/**', '*.md']
   pull_request:
-    branches: [develop, staging, main]
+    branches: [main]
     paths-ignore: ['docs/**', '*.md', '.github/copilot-instructions.md']
 
 concurrency:

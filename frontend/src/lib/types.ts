@@ -13,12 +13,15 @@ export interface StoreSummary {
   currency: string;
   useBsDates: boolean;
   taxDisclaimer: string;
+  qrMerchantCode?: string;
+  qrProviderLabel?: string;
+  receiptFooter?: string;
 }
 
 export interface AuthSession {
   accessToken: string;
   refreshToken: string;
-  user: { id: string; email: string; name: string; phone: string };
+  user: { id: string; email: string; name: string; phone: string; isSuperadmin?: boolean };
   stores: StoreSummary[];
 }
 
@@ -38,6 +41,8 @@ export interface ProductItem {
   isMenuItem: boolean;
   rackLocation: string;
   genericComposition: string;
+  manufacturer?: string;
+  imageUrl?: string;
   nearestExpiryDate: string | null;
   hasExpiredStock: boolean;
 }
@@ -129,6 +134,7 @@ export interface BarcodeLookupResponse {
     brand: string;
     category: string;
     baseUnit: string;
+    imageUrl?: string;
   } | null;
 }
 
@@ -165,3 +171,55 @@ export interface CashShiftSummary {
   openedAt: string;
   closedAt: string | null;
 }
+
+export interface AdminOverviewResponse {
+  stores: number;
+  users: number;
+  completedSales: number;
+  customers: number;
+}
+
+export interface AdminStoreItem {
+  id: string;
+  name: string;
+  sector: StoreSector;
+  planTier: "FREE" | "PRO";
+  isActive: boolean;
+  phone: string;
+  address: string;
+  createdAt: string;
+  _count: {
+    memberships: number;
+    products: number;
+    sales: number;
+  };
+}
+
+export interface StoreSettingsResponse {
+  store: {
+    id: string;
+    name: string;
+    sector: StoreSector;
+    phone: string;
+    address: string;
+    useBsDates: boolean;
+    taxDisclaimer: string;
+    qrMerchantCode: string;
+    qrProviderLabel: string;
+    receiptFooter: string;
+  };
+  role: MemberRole;
+  members: Array<{
+    id: string;
+    role: MemberRole;
+    user: { id: string; email: string; name: string };
+  }>;
+  storage: {
+    bucket: string;
+    region: string;
+    r2Configured: boolean;
+    externalUrlPreferred: boolean;
+  };
+}
+
+

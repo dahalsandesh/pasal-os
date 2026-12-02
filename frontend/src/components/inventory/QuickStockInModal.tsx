@@ -6,8 +6,12 @@
  */
 import { X } from "lucide-react";
 import { useState } from "react";
+import { useToast } from "@/components/ui/ToastProvider";
 import { apiFetch } from "@/lib/api-client";
 import type { PaymentMethod, ProductItem, StoreSector, SupplierItem } from "@/lib/types";
+
+const FIELD_CLS =
+  "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 placeholder:text-slate-400 outline-none focus:border-teal-600 focus:ring-1 focus:ring-teal-600";
 
 export function QuickStockInModal({
   sector,
@@ -22,6 +26,7 @@ export function QuickStockInModal({
   onSuccess: () => void;
   onClose: () => void;
 }) {
+  const { notify } = useToast();
   const [productId, setProductId] = useState(products[0]?.id ?? "");
   const [supplierId, setSupplierId] = useState("");
   const [quantity, setQuantity] = useState("10");
@@ -57,124 +62,109 @@ export function QuickStockInModal({
           ],
         }),
       });
+      notify("success", "Stock-In logged", `Added ${quantity} units to inventory`);
       onSuccess();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Stock-in failed");
+      const msg = err instanceof Error ? err.message : "Stock-in failed";
+      setError(msg);
+      notify("error", "Stock-In failed", msg);
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-      <div className="w-full max-w-md rounded-2xl border border-[#2b3444] bg-[#161b22] p-5 shadow-2xl">
-        <div className="mb-3 flex items-center justify-between">
-          <h3 className="text-sm font-bold text-white">Record Stock-In / Purchase</h3>
-          <button type="button" onClick={onClose} className="text-[#9aa5b5] hover:text-white">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+        <div className="mb-4 flex items-center justify-between">
+          <h3 className="text-base font-semibold text-slate-900">Record Stock-In / Purchase</h3>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close modal"
+            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+          >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-3 text-xs">
-          <select
-            required
-            value={productId}
-            onChange={(e) => setProductId(e.target.value)}
-            className="w-full rounded-xl border border-[#2b3444] bg-[#1d232d] px-3 py-2 text-white"
-          >
-            {products.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name} ({p.sku})
-              </option>
-            ))}
-          </select>
-
-          <select
-            value={supplierId}
-            onChange={(e) => setSupplierId(e.target.value)}
-            className="w-full rounded-xl border border-[#2b3444] bg-[#1d232d] px-3 py-2 text-white"
-          >
-            <option value="">No Supplier (Opening / Misc Stock)</option>
-            {suppliers.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-
-          <div className="grid grid-cols-2 gap-2">
-            <input
-              required
-              type="number"
-              step="0.01"
-              value={quantity}
-              onChange={(e) => setQuantity(e.target.value)}
-              placeholder="Quantity"
-              className="rounded-xl border border-[#2b3444] bg-[#1d232d] px-3 py-2 text-white"
-            />
-            <input
-              required
-              type="number"
-              step="0.01"
-              value={unitCost}
-              onChange={(e) => setUnitCost(e.target.value)}
-              placeholder="Unit Cost (NPR)"
-              className="rounded-xl border border-[#2b3444] bg-[#1d232d] px-3 py-2 text-white"
-            />
-            <input
-              type="number"
-              step="0.01"
-              value={paidAmount}
-              onChange={(e) => setPaidAmount(e.target.value)}
-              placeholder="Paid Now (NPR)"
-              className="rounded-xl border border-[#2b3444] bg-[#1d232d] px-3 py-2 text-white"
-            />
-            <select
-              value={paymentMethod}
-              onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-              className="rounded-xl border border-[#2b3444] bg-[#1d232d] px-3 py-2 text-white"
-            >
-              <option value="CREDIT_UDHARO">Balance Due (Khata)</option>
-              <option value="CASH">Cash Paid</option>
-              <option value="QR_DIGITAL">Bank / QR Paid</option>
+        <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
+          <div>
+            <label className="mb-1 block font-medium text-slate-700">Product</label>
+            <select required value={productId} onChange={(e) => setProductId(e.target.value)} className={FIELD_CLS}>
+              {products.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name} ({p.sku})
+                </option>
+              ))}
             </select>
           </div>
 
-          <input
-            value={referenceNo}
-            onChange={(e) => setReferenceNo(e.target.value)}
-            placeholder="Supplier Bill No (Optional)"
-            className="w-full rounded-xl border border-[#2b3444] bg-[#1d232d] px-3 py-2 text-white"
-          />
+          <div>
+            <label className="mb-1 block font-medium text-slate-700">Supplier / Sahuji</label>
+            <select value={supplierId} onChange={(e) => setSupplierId(e.target.value)} className={FIELD_CLS}>
+              <option value="">No Supplier (Opening / Misc Stock)</option>
+              {suppliers.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="mb-1 block font-medium text-slate-700">Quantity</label>
+              <input required type="number" step="0.01" value={quantity} onChange={(e) => setQuantity(e.target.value)} className={`${FIELD_CLS} font-mono tabular-nums`} />
+            </div>
+            <div>
+              <label className="mb-1 block font-medium text-slate-700">Unit Cost (NPR)</label>
+              <input required type="number" step="0.01" value={unitCost} onChange={(e) => setUnitCost(e.target.value)} className={`${FIELD_CLS} font-mono tabular-nums`} />
+            </div>
+            <div>
+              <label className="mb-1 block font-medium text-slate-700">Paid Now (NPR)</label>
+              <input type="number" step="0.01" value={paidAmount} onChange={(e) => setPaidAmount(e.target.value)} className={`${FIELD_CLS} font-mono tabular-nums`} />
+            </div>
+            <div>
+              <label className="mb-1 block font-medium text-slate-700">Settlement</label>
+              <select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)} className={FIELD_CLS}>
+                <option value="CREDIT_UDHARO">Balance Due (Khata)</option>
+                <option value="CASH">Cash Paid</option>
+                <option value="QR_DIGITAL">Bank / QR Paid</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1 block font-medium text-slate-700">Supplier Bill No</label>
+            <input value={referenceNo} onChange={(e) => setReferenceNo(e.target.value)} placeholder="Optional invoice number" className={FIELD_CLS} />
+          </div>
 
           {sector === "PHARMACY" && (
-            <div className="grid grid-cols-2 gap-2 rounded-xl border border-sky-500/30 bg-sky-500/5 p-2.5">
-              <input
-                required
-                value={batchNumber}
-                onChange={(e) => setBatchNumber(e.target.value)}
-                placeholder="Batch #"
-                className="rounded-lg border border-[#2b3444] bg-[#1d232d] px-2.5 py-1.5 text-white"
-              />
-              <input
-                required
-                type="date"
-                value={expiryDate}
-                onChange={(e) => setExpiryDate(e.target.value)}
-                className="rounded-lg border border-[#2b3444] bg-[#1d232d] px-2.5 py-1.5 text-white"
-              />
+            <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-teal-200 bg-teal-50/50 p-3">
+              <input required value={batchNumber} onChange={(e) => setBatchNumber(e.target.value)} placeholder="Batch #" className={`${FIELD_CLS} font-mono`} />
+              <input required type="date" value={expiryDate} onChange={(e) => setExpiryDate(e.target.value)} className={FIELD_CLS} />
             </div>
           )}
 
-          {error && <div className="text-rose-400">{error}</div>}
+          {error && (
+            <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-rose-700">
+              {error}
+            </div>
+          )}
 
-          <button
-            type="submit"
-            disabled={saving}
-            className="w-full rounded-xl bg-emerald-500 py-2.5 font-bold text-black hover:bg-emerald-400 disabled:opacity-50"
-          >
-            {saving ? "Recording..." : "Add Stock"}
-          </button>
+          <div className="flex justify-end gap-2 pt-1">
+            <button type="button" onClick={onClose} className="rounded-lg border border-slate-300 bg-white px-4 py-2 font-medium text-slate-700 hover:bg-slate-50">
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="rounded-lg bg-[#0f766e] px-5 py-2 font-semibold text-white hover:bg-[#115e59] disabled:opacity-50"
+            >
+              {saving ? "Recording..." : "Add Stock"}
+            </button>
+          </div>
         </form>
       </div>
     </div>
