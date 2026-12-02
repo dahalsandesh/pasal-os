@@ -111,6 +111,7 @@ export default function InventoryPage() {
               <InventoryMobileList
                 items={items}
                 sector={store.sector}
+                enableBatchExpiry={showExpiry}
                 canManage={canManage}
                 onRestock={(p) => { setStockInProductId(p.id); setShowStockIn(true); }}
                 onLinkBarcode={(p) => setLinkProduct(p)}
@@ -225,10 +226,10 @@ export default function InventoryPage() {
       </div>
 
       {modalProduct && store && (
-        <ProductCreateModal sector={store.sector} editingProduct={modalProduct === "new" ? null : modalProduct} onCreated={() => { setModalProduct(null); void loadData(store, filter, query); }} onClose={() => setModalProduct(null)} />
+        <ProductCreateModal sector={store.sector} enableBatchExpiry={showExpiry} editingProduct={modalProduct === "new" ? null : modalProduct} onCreated={() => { setModalProduct(null); void loadData(store, filter, query); }} onClose={() => setModalProduct(null)} />
       )}
       {showStockIn && store && (
-        <QuickStockInModal sector={store.sector} products={items} suppliers={suppliers} initialProductId={stockInProductId ?? undefined} onSuccess={() => { setShowStockIn(false); setStockInProductId(null); void loadData(store, filter, query); }} onClose={() => { setShowStockIn(false); setStockInProductId(null); }} />
+        <QuickStockInModal sector={store.sector} enableBatchExpiry={showExpiry} products={items} suppliers={suppliers} initialProductId={stockInProductId ?? undefined} onSuccess={() => { setShowStockIn(false); setStockInProductId(null); void loadData(store, filter, query); }} onClose={() => { setShowStockIn(false); setStockInProductId(null); }} />
       )}
       {linkProduct && store && (
         <LinkBarcodeModal product={linkProduct} onLinked={() => { setLinkProduct(null); void loadData(store, filter, query); }} onClose={() => setLinkProduct(null)} />

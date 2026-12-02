@@ -15,6 +15,7 @@ const FIELD_CLS =
 
 export function QuickStockInModal({
   sector,
+  enableBatchExpiry = false,
   products,
   suppliers,
   initialProductId,
@@ -22,6 +23,7 @@ export function QuickStockInModal({
   onClose,
 }: {
   sector: StoreSector;
+  enableBatchExpiry?: boolean;
   products: ProductItem[];
   suppliers: SupplierItem[];
   initialProductId?: string;
@@ -178,10 +180,10 @@ export function QuickStockInModal({
             <input value={referenceNo} onChange={(e) => setReferenceNo(e.target.value)} placeholder="Optional invoice number" className={FIELD_CLS} />
           </div>
 
-          {sector === "PHARMACY" && (
+          {(sector === "PHARMACY" || enableBatchExpiry) && (
             <div className="space-y-2 rounded-xl border border-teal-200 bg-teal-50/50 p-3">
               <div className="text-[11px] font-medium text-teal-900">
-                Pharmacy FEFO Batch (Optional for non-medicine sundries)
+                FEFO Batch &amp; Expiry Tracking (Optional)
               </div>
               <div className="grid grid-cols-2 gap-2.5">
                 <input value={batchNumber} onChange={(e) => setBatchNumber(e.target.value)} placeholder="Batch #" className={`${FIELD_CLS} font-mono`} />

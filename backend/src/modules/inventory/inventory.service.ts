@@ -100,7 +100,7 @@ export async function listStoreProducts(params: {
           }
         : {}),
     },
-    include: params.sector === "PHARMACY" ? { batches: true } : undefined,
+    include: { batches: true },
     orderBy: { name: "asc" },
   });
 
@@ -186,12 +186,15 @@ export async function createStoreProduct(params: {
       },
     });
 
-    if (params.input.initialBatchNumber && params.input.initialExpiryDate && stock.gt(0)) {
+    if (params.input.initialExpiryDate && stock.gt(0)) {
+      const autoBatch =
+        params.input.initialBatchNumber?.trim() ||
+        `LOT-${Date.now().toString(36).toUpperCase().slice(-5)}`;
       const batch = await tx.productBatch.create({
         data: {
           storeId: params.storeId,
           productId: product.id,
-          batchNumber: params.input.initialBatchNumber.trim(),
+          batchNumber: autoBatch,
           expiryDate: new Date(params.input.initialExpiryDate),
           quantityRemaining: stock,
           costPrice: cost,

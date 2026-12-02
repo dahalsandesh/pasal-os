@@ -72,6 +72,7 @@ export function PosOverlays({
       {restockProductId && store && (
         <QuickStockInModal
           sector={store.sector}
+          enableBatchExpiry={Boolean(store.enableBatchExpiry)}
           products={products}
           suppliers={suppliers}
           initialProductId={restockProductId}
