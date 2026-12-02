@@ -7,8 +7,18 @@ on:
       - 'backend/**'
       - 'frontend/**'
       - 'infra/render/**'
+      - 'package.json'
       - 'wrangler.toml'
   workflow_dispatch:
+    inputs:
+      seed_demo:
+        description: 'Run idempotent rich Nepal demo & expiry seed on production DB'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
 
 jobs:
   deploy-backend:
@@ -43,6 +53,16 @@ jobs:
         run: |
           npm ci --omit=dev
           npx prisma db push --skip-generate --accept-data-loss=false
+
+      - name: Seed rich Nepal demo workspaces (when requested)
+        if: steps.cfg.outputs.has_db == 'true' && github.event.inputs.seed_demo == 'true'
+        working-directory: backend
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          npm ci
+          npx prisma generate
+          npx tsx prisma/seed.ts
 
       - name: Notify Render Deploy Hook
         if: steps.cfg.outputs.has_hook == 'true'

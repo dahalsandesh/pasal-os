@@ -2,6 +2,6 @@
   "name": "pasalos-monorepo",
   "private": true,
   "scripts": {
-    "build": "cd frontend && (test -d node_modules || npm ci) && NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-https://pasal-os.onrender.com/api/v1} BUILD_TARGET=cloudflare npm run build"
+    "build": "cd frontend && rm -rf .next out && (test -d node_modules || npm ci) && NEXT_PUBLIC_API_URL=$(case \"${NEXT_PUBLIC_API_URL:-}\" in ''|*localhost*|*127.0.0.1*) echo https://pasal-os.onrender.com/api/v1 ;; *) echo \"$NEXT_PUBLIC_API_URL\" ;; esac) BUILD_TARGET=cloudflare npm run build"
   }
 }

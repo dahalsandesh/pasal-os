@@ -11,6 +11,7 @@ import type { ProductItem, StoreSector } from "@/lib/types";
 export function InventoryMobileList({
   items,
   sector,
+  enableBatchExpiry = false,
   canManage,
   onRestock,
   onLinkBarcode,
@@ -20,6 +21,7 @@ export function InventoryMobileList({
 }: {
   items: ProductItem[];
   sector: StoreSector;
+  enableBatchExpiry?: boolean;
   canManage: boolean;
   onRestock: (p: ProductItem) => void;
   onLinkBarcode: (p: ProductItem) => void;
@@ -46,6 +48,11 @@ export function InventoryMobileList({
                   </div>
                   <div className="mt-0.5 font-mono text-[10px] text-slate-400">
                     {p.barcode || "No barcode linked"}
+                    {(enableBatchExpiry || sector === "PHARMACY") && (p.hasExpiredStock || p.nearestExpiryDate) && (
+                      <span className={`ml-1.5 font-sans font-semibold ${p.hasExpiredStock ? "text-rose-600" : "text-teal-700"}`}>
+                        • {p.hasExpiredStock ? "Expired batch" : `Exp ${p.nearestExpiryDate}`}
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>
@@ -79,7 +86,7 @@ export function InventoryMobileList({
                     Link Barcode
                   </button>
                 )}
-                {sector === "PHARMACY" && (
+                {(sector === "PHARMACY" || enableBatchExpiry) && (
                   <button
                     type="button"
                     onClick={() => onBatches(p)}

@@ -85,12 +85,15 @@ export async function recordStockIn(params: {
       });
 
       let batchId: string | null = null;
-      if (line.batchNumber && line.expiryDate) {
+      if (line.expiryDate) {
+        const autoBatch =
+          line.batchNumber?.trim() ||
+          `LOT-${Date.now().toString(36).toUpperCase().slice(-5)}`;
         const batch = await tx.productBatch.create({
           data: {
             storeId: params.storeId,
             productId: prod.id,
-            batchNumber: line.batchNumber.trim(),
+            batchNumber: autoBatch,
             expiryDate: new Date(line.expiryDate),
             quantityRemaining: qty,
             costPrice: unitCost,

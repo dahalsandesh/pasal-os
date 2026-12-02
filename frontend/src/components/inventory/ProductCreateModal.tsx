@@ -17,11 +17,13 @@ const FIELD_CLS =
 
 export function ProductCreateModal({
   sector,
+  enableBatchExpiry = false,
   editingProduct,
   onCreated,
   onClose,
 }: {
   sector: StoreSector;
+  enableBatchExpiry?: boolean;
   editingProduct?: ProductItem | null;
   onCreated: (p: ProductItem) => void;
   onClose: () => void;
@@ -58,7 +60,7 @@ export function ProductCreateModal({
   );
   const isWholesaleSector = sector === "CLOTHING" || sector === "STATIONERY";
   const [showAdvanced, setShowAdvanced] = useState(
-    isEdit || sector === "PHARMACY" || isWholesaleSector,
+    isEdit || sector === "PHARMACY" || enableBatchExpiry || isWholesaleSector,
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -227,6 +229,7 @@ export function ProductCreateModal({
           {showAdvanced && (
             <ProductAdvancedFields
               sector={sector}
+              enableBatchExpiry={enableBatchExpiry}
               isEdit={isEdit}
               name={name}
               imageUrl={imageUrl}

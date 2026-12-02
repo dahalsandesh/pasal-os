@@ -7,8 +7,25 @@ import type { AuthSession, StoreSummary } from "./types";
 const STORAGE_KEY = "pasalos_auth_v1";
 const STORE_KEY = "pasalos_active_store_v1";
 
+const PROD_API_URL = "https://pasal-os.onrender.com/api/v1";
+const LOCAL_API_URL = "http://localhost:4000/api/v1";
+
 export function getApiBaseUrl(): string {
-  return process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
+  const configured = process.env.NEXT_PUBLIC_API_URL || "";
+  const isLocalTarget =
+    !configured ||
+    configured.includes("://localhost") ||
+    configured.includes("://127.0.0.1");
+
+  if (
+    typeof window !== "undefined" &&
+    isLocalTarget &&
+    (window.location.hostname.endsWith(".workers.dev") ||
+      window.location.hostname.endsWith(".r2.dev"))
+  ) {
+    return PROD_API_URL;
+  }
+  return configured || LOCAL_API_URL;
 }
 
 export function getWsBaseUrl(): string {

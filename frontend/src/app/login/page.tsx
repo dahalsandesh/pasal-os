@@ -15,7 +15,8 @@ import type { AuthSession } from "@/lib/types";
 const DEMO_ACCOUNTS = [
   { label: "Pharmacy", email: "pharmacy@pasalos.np" },
   { label: "Kirana Mart", email: "kirana@pasalos.np" },
-  { label: "Cafe & Tabs", email: "cafe@pasalos.np" },
+  { label: "Clothing", email: "clothing@pasalos.np" },
+  { label: "Stationery", email: "stationery@pasalos.np" },
 ];
 
 export default function LoginPage() {
@@ -113,7 +114,7 @@ export default function LoginPage() {
           <p className="mb-2.5 text-[11px] font-medium text-slate-500">
             Explore sample store workspaces
           </p>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {DEMO_ACCOUNTS.map((demo) => (
               <button
                 key={demo.email}
