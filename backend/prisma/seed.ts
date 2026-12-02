@@ -19,17 +19,19 @@ async function main() {
     });
   }
 
-  await prisma.user.upsert({
-    where: { email: "superadmin@pasalos.np" },
-    update: { isSuperadmin: true },
-    create: {
-      email: "superadmin@pasalos.np",
-      name: "PasalOS Superadmin",
-      phone: "9800000000",
-      passwordHash,
-      isSuperadmin: true,
-    },
-  });
+  if (process.env.NODE_ENV !== "production" || process.env.SEED_DEFAULT_SUPERADMIN === "true") {
+    await prisma.user.upsert({
+      where: { email: "superadmin@pasalos.np" },
+      update: { isSuperadmin: true },
+      create: {
+        email: "superadmin@pasalos.np",
+        name: "PasalOS Superadmin",
+        phone: "9800000000",
+        passwordHash,
+        isSuperadmin: true,
+      },
+    });
+  }
 
   for (const cfg of DEMO_STORES) {
     await seedSingleStore(cfg, passwordHash);

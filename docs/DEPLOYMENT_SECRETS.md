@@ -23,7 +23,7 @@ Configured under **Settings -> Secrets and variables -> Actions -> Variables**:
 | `NEXT_PUBLIC_API_URL` | `https://<your-service>.onrender.com/api/v1` | `deploy-cloudflare.yml` static frontend build |
 | `CLOUDFLARE_PROJECT_NAME` | `pasalos-web` | `deploy-cloudflare.yml` |
 | `CORS_ORIGIN` | `https://<your-pages>.pages.dev,http://localhost:3000` | Production CORS whitelist reference |
-| `SUPERADMIN_EMAILS` | `dahalsandesh55@gmail.com` | Identifies platform Superadmin without email onboarding |
+| `SUPERADMIN_EMAILS` | `<your-admin-email>@example.com` | Identifies platform Superadmin without email onboarding |
 | `EMAIL_ENABLED` | `false` | Deferred until SMTP / Resend integration is added |
 
 ## 3. Platform Superadmin & Deferred Email Design
