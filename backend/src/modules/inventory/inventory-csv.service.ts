@@ -41,8 +41,13 @@ export function parseCsvMatrix(raw: string): string[][] {
   return rows;
 }
 
-export async function importProductsFromCsv(storeId: string, csvText: string): Promise<number> {
-  const rows = parseCsvMatrix(csvText);
+export async function importProductsFromCsv(
+  storeId: string,
+  csvText: string,
+  actorId?: string,
+): Promise<number> {
+  const cleanedCsv = csvText.replace(/^\uFEFF/, "");
+  const rows = parseCsvMatrix(cleanedCsv);
   if (rows.length === 0) return 0;
 
   const normalize = (s: string) => s.toLowerCase().replace(/[\s_/-]+/g, "");
@@ -55,7 +60,7 @@ export async function importProductsFromCsv(storeId: string, csvText: string): P
   };
 
   const colBarcode = idx(["barcode", "code", "ean", "upc"], 0);
-  const colSku = idx(["sku", "categoryorsku", "code"], -1);
+  const colSku = idx(["sku", "categoryorsku"], -1);
   const colName = idx(["name", "itemname", "product"], 1);
   const colCat = idx(["category"], 2);
   const colCost = idx(["costprice", "cost"], 3);
@@ -74,14 +79,14 @@ export async function importProductsFromCsv(storeId: string, csvText: string): P
       if (!name) continue;
 
       const rawSku = colSku >= 0 ? cols[colSku]?.trim() : "";
-      const sku = rawSku || barcode || `SKU-${Date.now()}-${r}`;
+      const sku = rawSku || (barcode ? `BC-${barcode.slice(-6)}` : `CSV-${Date.now().toString(36).slice(-4)}-${r}`);
       const category = colCat >= 0 ? cols[colCat]?.trim() ?? "" : "";
       const costPrice = toDecimal(Number.parseFloat(cols[colCost] ?? "0") || 0);
       const sellingPrice = toDecimal(Number.parseFloat(cols[colSell] ?? "0") || 0);
       const totalStock = toDecimal(Number.parseFloat(cols[colStock] ?? "0") || 0);
       const baseUnit = (colUnit >= 0 ? cols[colUnit]?.trim() : "") || "pcs";
 
-      await tx.product.upsert({
+      const upserted = await tx.product.upsert({
         where: { storeId_sku: { storeId, sku } },
         update: {
           name,
@@ -103,6 +108,18 @@ export async function importProductsFromCsv(storeId: string, csvText: string): P
           baseUnit,
         },
       });
+      if (actorId && totalStock.gt(0)) {
+        await tx.stockMovement.create({
+          data: {
+            storeId,
+            productId: upserted.id,
+            movementType: "STOCK_IN",
+            quantityDelta: totalStock,
+            reason: "CSV catalog import",
+            actorId,
+          },
+        });
+      }
       imported++;
     }
   });

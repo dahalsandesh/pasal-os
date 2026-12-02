@@ -170,21 +170,23 @@ export default function KhataPage() {
                           WhatsApp
                         </a>
                       )}
-                      <button
-                        type="button"
-                        disabled={due <= 0}
-                        onClick={() =>
-                          setSettling({
-                            kind: "customer",
-                            id: c.id,
-                            name: c.name,
-                            balance: c.creditBalance,
-                          })
-                        }
-                        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-                      >
-                        Receive Cash
-                      </button>
+                      {store?.role !== "ACCOUNTANT" && (
+                        <button
+                          type="button"
+                          disabled={due <= 0}
+                          onClick={() =>
+                            setSettling({
+                              kind: "customer",
+                              id: c.id,
+                              name: c.name,
+                              balance: c.creditBalance,
+                            })
+                          }
+                          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          Receive Cash
+                        </button>
+                      )}
                     </div>
                   </div>
                 );
@@ -215,7 +217,7 @@ export default function KhataPage() {
                       Payable: NPR {payable.toFixed(2)}
                     </div>
                   </div>
-                  {store?.role === "OWNER" && (
+                  {(store?.role === "OWNER" || store?.role === "MANAGER") && (
                     <button
                       type="button"
                       disabled={payable <= 0}

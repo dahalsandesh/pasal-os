@@ -11,6 +11,31 @@ export function getApiBaseUrl(): string {
   return process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 }
 
+export function getWsBaseUrl(): string {
+  const api = getApiBaseUrl().replace(/\/$/, "");
+  if (api.startsWith("https://")) return `wss://${api.slice(8)}`;
+  if (api.startsWith("http://")) return `ws://${api.slice(7)}`;
+  return api;
+}
+
+export function broadcastStoreChange(kind: "INVENTORY" | "SALE"): void {
+  if (typeof window === "undefined" || typeof BroadcastChannel === "undefined") return;
+  try {
+    const ch = new BroadcastChannel("pasalos_store_events");
+    ch.postMessage({ kind, ts: Date.now() });
+    ch.close();
+  } catch {
+    // Ignore environments without BroadcastChannel support
+  }
+}
+
+export async function refreshStoredAccessToken(): Promise<AuthSession | null> {
+  const current = loadStoredSession();
+  if (!current?.refreshToken) return current;
+  const ok = await refreshSession(current.refreshToken);
+  return ok ? loadStoredSession() : null;
+}
+
 export function loadStoredSession(): AuthSession | null {
   if (typeof window === "undefined") return null;
   try {

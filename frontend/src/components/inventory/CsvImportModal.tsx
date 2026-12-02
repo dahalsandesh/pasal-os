@@ -1,15 +1,18 @@
 "use client";
 
 /**
- * Bulk CSV catalog uploader validating comma-separated product rows via /products/import-csv/.
+ * Bulk CSV catalog uploader supporting .csv file uploads, downloadable sample template,
+ * unbarcoded items, and comma-separated paste import via /products/import-csv/.
  */
-import { Upload, X } from "lucide-react";
+import { Download, FileSpreadsheet, Upload, X } from "lucide-react";
 import { useState } from "react";
 import { useToast } from "@/components/ui/ToastProvider";
-import { apiFetch } from "@/lib/api-client";
+import { apiFetch, broadcastStoreChange } from "@/lib/api-client";
 
 const SAMPLE_CSV =
-  "sku,barcode,name,category,costPrice,sellingPrice,totalStock,baseUnit\nSKU-101,8901491101837,Wai Wai Quick 75g,Snacks,19,25,60,pcs";
+  "sku,barcode,name,category,costPrice,sellingPrice,totalStock,baseUnit\n" +
+  "SKU-101,8901491101837,Wai Wai Quick 75g,Snacks,19,25,60,pcs\n" +
+  "SKU-102,,Jira Masino Rice Loose,Grains,78,95,40,kg";
 
 export function CsvImportModal({
   onImported,
@@ -23,16 +26,34 @@ export function CsvImportModal({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const handleFilePick = async (file: File | undefined) => {
+    if (!file) return;
+    const text = await file.text();
+    setCsvText(text);
+    notify("info", "CSV loaded", `${file.name} ready to import`);
+  };
+
+  const handleDownloadTemplate = () => {
+    const blob = new Blob([SAMPLE_CSV], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "pasalos-products-template.csv";
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
   const handleImport = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     setError(null);
     try {
-      await apiFetch("/products/import-csv/", {
+      const res = await apiFetch<{ imported: number }>("/products/import-csv/", {
         method: "POST",
         body: JSON.stringify({ csvText }),
       });
-      notify("success", "CSV imported", "Catalog rows processed into inventory");
+      broadcastStoreChange("INVENTORY");
+      notify("success", "CSV imported", `${res.imported} item(s) saved to inventory`);
       onImported();
     } catch (err) {
       const msg = err instanceof Error ? err.message : "CSV import failed";
@@ -50,10 +71,10 @@ export function CsvImportModal({
           <div>
             <h3 className="flex items-center gap-2 text-base font-semibold text-slate-900">
               <Upload className="h-4 w-4 text-teal-700" />
-              Import Products via CSV
+              Upload CSV / Catalog Sheet
             </h3>
             <p className="mt-0.5 text-xs text-slate-500">
-              Paste comma-separated header and product rows below.
+              Leave barcode empty for loose goods — link barcodes anytime later.
             </p>
           </div>
           <button
@@ -66,7 +87,28 @@ export function CsvImportModal({
           </button>
         </div>
 
-        <form onSubmit={handleImport} className="space-y-4 text-xs">
+        <form onSubmit={handleImport} className="space-y-3.5 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-teal-200 bg-white px-3 py-1.5 font-semibold text-teal-800 hover:bg-teal-50">
+              <FileSpreadsheet className="h-3.5 w-3.5" />
+              Choose .CSV File
+              <input
+                type="file"
+                accept=".csv,text/csv"
+                className="hidden"
+                onChange={(e) => void handleFilePick(e.target.files?.[0])}
+              />
+            </label>
+            <button
+              type="button"
+              onClick={handleDownloadTemplate}
+              className="inline-flex items-center gap-1 text-slate-600 hover:text-teal-800"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Download Template
+            </button>
+          </div>
+
           <textarea
             rows={7}
             value={csvText}

@@ -5,7 +5,7 @@
  * payment methods (Cash, Fonepay/QR, Udharo, Split), and invoice submission.
  */
 import { CheckCircle2, Minus, Plus, QrCode, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { DynamicQrModal } from "@/components/pos/DynamicQrModal";
 import { useLocale } from "@/lib/i18n";
 import { calculateCartTotals, type CartLineDraft } from "@/lib/print-slip";
@@ -15,6 +15,7 @@ export function PosCartPanel({
   store,
   lines,
   customers,
+  remoteTrigger,
   onChangeQty,
   onClear,
   onCheckout,
@@ -22,6 +23,7 @@ export function PosCartPanel({
   store: StoreSummary | null;
   lines: CartLineDraft[];
   customers: CustomerItem[];
+  remoteTrigger?: { id: number; action: "SHOW_QR" | "CHECKOUT"; paymentMethod?: "CASH" | "QR_DIGITAL" } | null;
   onChangeQty: (productId: string, delta: number) => void;
   onClear: () => void;
   onCheckout: (payload: {
@@ -44,38 +46,54 @@ export function PosCartPanel({
 
   const totals = calculateCartTotals(lines, Number.parseFloat(discount || "0") || 0);
   const parsedDigital = Number.parseFloat(splitDigital || "0") || 0;
-  const qrDueAmount =
-    paymentMethod === "QR_DIGITAL" ? Number(totals.totalDisplay) : parsedDigital;
-  const hasQrAmount =
-    paymentMethod === "QR_DIGITAL" || (paymentMethod === "SPLIT" && parsedDigital > 0);
+  const qrDueAmount = paymentMethod === "QR_DIGITAL" ? Number(totals.totalDisplay) : parsedDigital;
+  const hasQrAmount = paymentMethod === "QR_DIGITAL" || (paymentMethod === "SPLIT" && parsedDigital > 0);
   const splitRemaining = Math.max(
     0,
-    Number(totals.totalDisplay) -
-      (Number.parseFloat(splitCash || "0") || 0) -
-      parsedDigital,
+    Number(totals.totalDisplay) - (Number.parseFloat(splitCash || "0") || 0) - parsedDigital,
   );
 
-  const handleComplete = async () => {
+  const handleComplete = useCallback(
+    async (overrideMethod?: PaymentMethod) => {
+      if (lines.length === 0) return;
+      const effectiveMethod = overrideMethod ?? paymentMethod;
+      setSubmitting(true);
+      try {
+        await onCheckout({
+          paymentMethod: effectiveMethod,
+          discount: Number.parseFloat(discount || "0") || 0,
+          cashAmount: effectiveMethod === "SPLIT" ? Number.parseFloat(splitCash || "0") || 0 : undefined,
+          digitalAmount: effectiveMethod === "SPLIT" ? parsedDigital : undefined,
+          creditAmount: effectiveMethod === "SPLIT" ? splitRemaining : undefined,
+          customerId: customerId || undefined,
+        });
+        setDiscount("0");
+        setSplitCash("0");
+        setSplitDigital("0");
+        setShowQrModal(false);
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [customerId, discount, lines.length, onCheckout, parsedDigital, paymentMethod, splitCash, splitRemaining],
+  );
+
+  const remoteActionRef = useRef<(t: NonNullable<typeof remoteTrigger>) => void>(() => undefined);
+  remoteActionRef.current = (trigger) => {
     if (lines.length === 0) return;
-    setSubmitting(true);
-    try {
-      await onCheckout({
-        paymentMethod,
-        discount: Number.parseFloat(discount || "0") || 0,
-        cashAmount: paymentMethod === "SPLIT" ? Number.parseFloat(splitCash || "0") || 0 : undefined,
-        digitalAmount:
-          paymentMethod === "SPLIT" ? Number.parseFloat(splitDigital || "0") || 0 : undefined,
-        creditAmount: paymentMethod === "SPLIT" ? splitRemaining : undefined,
-        customerId: customerId || undefined,
-      });
-      setDiscount("0");
-      setSplitCash("0");
-      setSplitDigital("0");
-      setShowQrModal(false);
-    } finally {
-      setSubmitting(false);
+    if (trigger.action === "SHOW_QR") {
+      setPaymentMethod("QR_DIGITAL");
+      setShowQrModal(true);
+    } else if (trigger.action === "CHECKOUT") {
+      const m: PaymentMethod = trigger.paymentMethod ?? "CASH";
+      setPaymentMethod(m);
+      void handleComplete(m);
     }
   };
+
+  useEffect(() => {
+    if (remoteTrigger) remoteActionRef.current(remoteTrigger);
+  }, [remoteTrigger]);
 
   return (
     <div className="flex flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
@@ -246,29 +264,17 @@ export function PosCartPanel({
           type="button"
           disabled={submitting || lines.length === 0}
           onClick={() => {
-            if (paymentMethod === "QR_DIGITAL" && store && !showQrModal) {
-              setShowQrModal(true);
-              return;
-            }
+            if (paymentMethod === "QR_DIGITAL" && store && !showQrModal) { setShowQrModal(true); return; }
             void handleComplete();
           }}
           className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-teal-700 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
         >
           <CheckCircle2 className="h-4 w-4" />
-          {submitting
-            ? "Processing..."
-            : paymentMethod === "QR_DIGITAL"
-              ? "Pay via Dynamic QR & Print (F2)"
-              : `${t("complete_sale")} (F2)`}
+          {submitting ? "Processing..." : paymentMethod === "QR_DIGITAL" ? "Pay via Dynamic QR & Print (F2)" : `${t("complete_sale")} (F2)`}
         </button>
 
         {paymentMethod === "QR_DIGITAL" && lines.length > 0 && (
-          <button
-            type="button"
-            disabled={submitting}
-            onClick={() => void handleComplete()}
-            className="w-full text-center text-[11px] font-medium text-slate-500 hover:text-slate-800"
-          >
+          <button type="button" disabled={submitting} onClick={() => void handleComplete()} className="w-full text-center text-[11px] font-medium text-slate-500 hover:text-slate-800">
             Already confirmed QR payment? Save bill directly
           </button>
         )}

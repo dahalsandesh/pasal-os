@@ -1,15 +1,24 @@
 /**
- * Authenticated mobile-to-Web-POS scan bridge using PostgreSQL LISTEN/NOTIFY + SSE.
- * No external API keys or pairing URL workarounds; uses standard user JWT + StoreMembership.
+ * Authenticated mobile-to-Web-POS scan & live cart bridge supporting bidirectional
+ * WebSockets (/sessions/:id/ws/), SSE (/sessions/:id/stream/), missed-event replay
+ * (/sessions/:id/events/), and active counter discovery (/sessions/active/).
  */
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { notFound } from "../../lib/errors.js";
 import { prisma } from "../../lib/prisma.js";
-import { publishScanBroadcast, subscribeSessionEvents } from "../../lib/pubsub.js";
+import { getLatestCartSnapshot, subscribeSessionEvents } from "../../lib/pubsub.js";
 import { authenticate } from "../../middleware/auth.js";
-import { requireStoreRole } from "../../middleware/tenant-rbac.js";
-import { lookupStoreBarcode } from "../catalog/catalog.service.js";
+import {
+  ALL_STORE_ROLES,
+  SALES_CASHIER_ROLES,
+  requireStoreRole,
+} from "../../middleware/tenant-rbac.js";
+import {
+  handleSocketClientMessage,
+  recordAndBroadcastScan,
+  replaySessionEvents,
+} from "./scanner.service.js";
 
 const PushScanSchema = z.object({
   sessionId: z.string().min(1),
@@ -20,7 +29,7 @@ const PushScanSchema = z.object({
 export async function scannerRoutes(server: FastifyInstance): Promise<void> {
   server.get(
     "/sessions/",
-    { preHandler: [authenticate, requireStoreRole(["OWNER", "CASHIER", "INVENTORY"])] },
+    { preHandler: [authenticate, requireStoreRole(ALL_STORE_ROLES)] },
     async (request) => {
       const sessions = await prisma.scanSession.findMany({
         where: { storeId: request.tenant!.storeId, active: true },
@@ -31,9 +40,34 @@ export async function scannerRoutes(server: FastifyInstance): Promise<void> {
     },
   );
 
+  // Shared default counter endpoint so Android and Web POS immediately pair onto one session.
+  server.post(
+    "/sessions/active/",
+    { preHandler: [authenticate, requireStoreRole(ALL_STORE_ROLES)] },
+    async (request, reply) => {
+      const { storeId, userId } = request.tenant!;
+      const existing = await prisma.scanSession.findFirst({
+        where: { storeId, active: true },
+        orderBy: { lastActivityAt: "desc" },
+      });
+      if (existing) {
+        return existing;
+      }
+      const created = await prisma.scanSession.create({
+        data: {
+          storeId,
+          userId,
+          label: "Main Counter POS",
+          active: true,
+        },
+      });
+      return reply.code(201).send(created);
+    },
+  );
+
   server.post(
     "/sessions/",
-    { preHandler: [authenticate, requireStoreRole(["OWNER", "CASHIER"])] },
+    { preHandler: [authenticate, requireStoreRole(SALES_CASHIER_ROLES)] },
     async (request, reply) => {
       const body = z.object({ label: z.string().max(60).optional() }).parse(request.body ?? {});
       const session = await prisma.scanSession.create({
@@ -50,65 +84,86 @@ export async function scannerRoutes(server: FastifyInstance): Promise<void> {
 
   server.post(
     "/scans/push/",
-    { preHandler: [authenticate, requireStoreRole(["OWNER", "CASHIER", "INVENTORY"])] },
+    { preHandler: [authenticate, requireStoreRole(ALL_STORE_ROLES)] },
     async (request) => {
       const body = PushScanSchema.parse(request.body);
       const { storeId, sector, role } = request.tenant!;
-
-      const session = await prisma.scanSession.findFirst({
-        where: { id: body.sessionId, storeId, active: true },
-      });
-      if (!session) {
-        throw notFound("Active Web POS session not found for this store");
-      }
-
-      const lookup = await lookupStoreBarcode({
+      return recordAndBroadcastScan({
+        sessionId: body.sessionId,
         storeId,
         sector,
         role,
         barcode: body.barcode,
-        allowExternal: true,
-      });
-
-      const resolvedName =
-        lookup.product?.name ?? lookup.globalSuggestion?.name ?? "";
-
-      const scanEvent = await prisma.scanEvent.create({
-        data: {
-          sessionId: session.id,
-          storeId,
-          barcode: lookup.barcode,
-          format: body.format,
-          productId: lookup.product?.id ?? null,
-          resolvedName,
-          found: lookup.foundInStore,
-        },
-      });
-
-      await prisma.scanSession.update({
-        where: { id: session.id },
-        data: { lastActivityAt: new Date() },
-      });
-
-      await publishScanBroadcast({
-        eventId: scanEvent.id,
-        sessionId: session.id,
-        storeId,
-        barcode: lookup.barcode,
         format: body.format,
-        found: lookup.foundInStore,
-        resolvedName,
-        product: lookup.product,
-        createdAt: scanEvent.createdAt.toISOString(),
+      });
+    },
+  );
+
+  server.get(
+    "/sessions/:id/events/",
+    { preHandler: [authenticate, requireStoreRole(ALL_STORE_ROLES)] },
+    async (request) => {
+      const { id } = request.params as { id: string };
+      const { after } = request.query as { after?: string };
+      const { storeId, sector, role } = request.tenant!;
+      return replaySessionEvents({ sessionId: id, storeId, sector, role, after });
+    },
+  );
+
+  server.get(
+    "/sessions/:id/ws/",
+    {
+      websocket: true,
+      preHandler: [authenticate, requireStoreRole(ALL_STORE_ROLES)],
+    },
+    async (socket, request) => {
+      const { id } = request.params as { id: string };
+      const { storeId, sector, role } = request.tenant!;
+
+      const session = await prisma.scanSession.findFirst({
+        where: { id, storeId },
+      });
+      if (!session) {
+        socket.close(4404, "Scan session not found");
+        return;
+      }
+
+      const sendJson = (payload: unknown) => {
+        if (socket.readyState === socket.OPEN) {
+          socket.send(JSON.stringify(payload));
+        }
+      };
+
+      sendJson({
+        type: "connected",
+        sessionId: id,
+        cartState: getLatestCartSnapshot(id),
       });
 
-      return { event: scanEvent, lookup };
+      const unsubscribe = subscribeSessionEvents(id, (event) => {
+        sendJson(event);
+      });
+
+      socket.on("message", (raw: Buffer | string) => {
+        void handleSocketClientMessage({
+          sessionId: id,
+          storeId,
+          sector,
+          role,
+          raw: String(raw),
+          replyPong: () => sendJson({ type: "pong", ts: Date.now() }),
+        }).catch(() => {});
+      });
+
+      socket.on("close", () => {
+        unsubscribe();
+      });
     },
   );
 
   server.get(
     "/sessions/:id/stream/",
-    { preHandler: [authenticate, requireStoreRole(["OWNER", "CASHIER"])] },
+    { preHandler: [authenticate, requireStoreRole(SALES_CASHIER_ROLES)] },
     async (request, reply) => {
       const { id } = request.params as { id: string };
       const session = await prisma.scanSession.findFirst({
@@ -125,10 +180,16 @@ export async function scannerRoutes(server: FastifyInstance): Promise<void> {
         "X-Accel-Buffering": "no",
       });
 
-      rawRes.write(`data: ${JSON.stringify({ type: "connected", sessionId: id })}\n\n`);
+      rawRes.write(
+        `data: ${JSON.stringify({
+          type: "connected",
+          sessionId: id,
+          cartState: getLatestCartSnapshot(id),
+        })}\n\n`,
+      );
 
       const unsubscribe = subscribeSessionEvents(id, (event) => {
-        rawRes.write(`data: ${JSON.stringify({ type: "scan", ...event })}\n\n`);
+        rawRes.write(`data: ${JSON.stringify(event)}\n\n`);
       });
 
       const heartbeat = setInterval(() => {

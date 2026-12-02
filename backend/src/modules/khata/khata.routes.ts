@@ -7,7 +7,14 @@ import { toDecimal } from "../../lib/decimal.js";
 import { notFound } from "../../lib/errors.js";
 import { prisma } from "../../lib/prisma.js";
 import { authenticate } from "../../middleware/auth.js";
-import { requireStoreRole } from "../../middleware/tenant-rbac.js";
+import {
+  AUDIT_FINANCE_ROLES,
+  INVENTORY_MANAGE_ROLES,
+  LEDGER_VIEW_ROLES,
+  OPS_ADMIN_ROLES,
+  SALES_CASHIER_ROLES,
+  requireStoreRole,
+} from "../../middleware/tenant-rbac.js";
 import {
   buildWhatsappReminderLink,
   settleCustomerUdharo,
@@ -31,7 +38,7 @@ const SettleSchema = z.object({
 export async function khataRoutes(server: FastifyInstance): Promise<void> {
   server.get(
     "/customers/",
-    { preHandler: [authenticate, requireStoreRole(["OWNER", "CASHIER"])] },
+    { preHandler: [authenticate, requireStoreRole(AUDIT_FINANCE_ROLES)] },
     async (request) => {
       const { storeId, storeName } = request.tenant!;
       const customers = await prisma.customer.findMany({
@@ -57,7 +64,7 @@ export async function khataRoutes(server: FastifyInstance): Promise<void> {
 
   server.post(
     "/customers/",
-    { preHandler: [authenticate, requireStoreRole(["OWNER", "CASHIER"])] },
+    { preHandler: [authenticate, requireStoreRole(SALES_CASHIER_ROLES)] },
     async (request, reply) => {
       const body = CreatePartySchema.parse(request.body);
       const customer = await prisma.customer.create({
@@ -75,7 +82,7 @@ export async function khataRoutes(server: FastifyInstance): Promise<void> {
 
   server.post(
     "/customers/:id/settle-udharo/",
-    { preHandler: [authenticate, requireStoreRole(["OWNER", "CASHIER"])] },
+    { preHandler: [authenticate, requireStoreRole(SALES_CASHIER_ROLES)] },
     async (request) => {
       const { id } = request.params as { id: string };
       const body = SettleSchema.parse(request.body);
@@ -92,7 +99,7 @@ export async function khataRoutes(server: FastifyInstance): Promise<void> {
 
   server.get(
     "/suppliers/",
-    { preHandler: [authenticate, requireStoreRole(["OWNER", "INVENTORY"])] },
+    { preHandler: [authenticate, requireStoreRole([...INVENTORY_MANAGE_ROLES, ...LEDGER_VIEW_ROLES])] },
     async (request) => {
       const suppliers = await prisma.supplier.findMany({
         where: { storeId: request.tenant!.storeId },
@@ -109,7 +116,7 @@ export async function khataRoutes(server: FastifyInstance): Promise<void> {
 
   server.post(
     "/suppliers/",
-    { preHandler: [authenticate, requireStoreRole(["OWNER", "INVENTORY"])] },
+    { preHandler: [authenticate, requireStoreRole(INVENTORY_MANAGE_ROLES)] },
     async (request, reply) => {
       const body = CreatePartySchema.parse(request.body);
       const supplier = await prisma.supplier.create({
@@ -126,7 +133,7 @@ export async function khataRoutes(server: FastifyInstance): Promise<void> {
 
   server.post(
     "/suppliers/:id/settle-payable/",
-    { preHandler: [authenticate, requireStoreRole(["OWNER"])] },
+    { preHandler: [authenticate, requireStoreRole(OPS_ADMIN_ROLES)] },
     async (request) => {
       const { id } = request.params as { id: string };
       const body = SettleSchema.parse(request.body);
@@ -143,7 +150,7 @@ export async function khataRoutes(server: FastifyInstance): Promise<void> {
 
   server.get(
     "/customers/:id/history/",
-    { preHandler: [authenticate, requireStoreRole(["OWNER", "CASHIER"])] },
+    { preHandler: [authenticate, requireStoreRole(AUDIT_FINANCE_ROLES)] },
     async (request) => {
       const { id } = request.params as { id: string };
       const customer = await prisma.customer.findFirst({

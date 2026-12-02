@@ -9,6 +9,15 @@ enum class MobileWorkflowMode(val label: String) {
   CHECKOUT("Checkout"),
   STOCK_IN("Stock-In"),
   WEB_BRIDGE("Web POS"),
+  KHATA("Khata & Today"),
+}
+
+/**
+ * Switches between full mobile-only shop operation and streamlined desktop scanner mode.
+ */
+enum class MobileAppProfile(val label: String) {
+  ALL_IN_ONE("Phone POS"),
+  FAST_WEB_SCAN("Web Scan Mode"),
 }
 
 @Serializable
@@ -27,7 +36,12 @@ data class StoreSummaryDto(
   val role: String,
   val currency: String = "NPR",
   val useBsDates: Boolean = true,
+  val panNumber: String = "",
+  val vatEnabled: Boolean = false,
   val taxDisclaimer: String = "",
+  val qrMerchantCode: String = "",
+  val qrProviderLabel: String = "Fonepay / NepalQR",
+  val receiptFooter: String = "",
 )
 
 @Serializable
@@ -96,6 +110,7 @@ data class CustomerDto(
   val name: String,
   val phone: String = "",
   val creditBalance: String = "0.00",
+  val whatsappReminderUrl: String = "",
 )
 
 @Serializable
@@ -114,6 +129,12 @@ data class SupplierDto(
 @Serializable
 data class SupplierListResponseDto(
   val suppliers: List<SupplierDto> = emptyList(),
+)
+
+@Serializable
+data class SettleUdharoRequestDto(
+  val amount: Double,
+  val paymentMethod: String = "CASH",
 )
 
 @Serializable
@@ -181,7 +202,7 @@ data class StockInRequestDto(
 
 @Serializable
 data class QuickProductCreateDto(
-  val sku: String,
+  val sku: String? = null,
   val barcode: String? = null,
   val name: String,
   val category: String = "General",
@@ -189,6 +210,56 @@ data class QuickProductCreateDto(
   val sellingPrice: Double,
   val baseUnit: String = "pcs",
   val totalStock: Double = 0.0,
+)
+
+@Serializable
+data class PatchProductDto(
+  val barcode: String? = null,
+  val sellingPrice: Double? = null,
+  val totalStock: Double? = null,
+)
+
+@Serializable
+data class StarterSeedResponseDto(
+  val created: Int = 0,
+  val skipped: Int = 0,
+)
+
+@Serializable
+data class DashboardMetricsDto(
+  val todaySalesCount: Int = 0,
+  val todayRevenue: String = "0.00",
+  val todayCash: String = "0.00",
+  val todayDigital: String = "0.00",
+  val totalCustomerUdharo: String = "0.00",
+  val lowStockCount: Int = 0,
+)
+
+@Serializable
+data class LiveCartItemSnapshotDto(
+  val productId: String,
+  val name: String,
+  val quantity: Double,
+  val sellingPrice: Double,
+  val baseUnit: String = "pcs",
+)
+
+@Serializable
+data class LiveCartSnapshotDto(
+  val sessionId: String,
+  val items: List<LiveCartItemSnapshotDto> = emptyList(),
+  val subtotal: Double = 0.0,
+  val total: Double = 0.0,
+  val lastInvoiceNumber: Int? = null,
+)
+
+@Serializable
+data class WsIncomingEnvelopeDto(
+  val type: String,
+  val cartState: LiveCartSnapshotDto? = null,
+  val cart: LiveCartSnapshotDto? = null,
+  val resolvedName: String? = null,
+  val barcode: String? = null,
 )
 
 data class MobileCartItem(

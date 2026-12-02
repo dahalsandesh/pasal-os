@@ -17,8 +17,10 @@ enum StoreSector {
 
 enum MemberRole {
   OWNER
+  MANAGER
   CASHIER
   INVENTORY
+  ACCOUNTANT
 }
 
 enum PaymentMethod {

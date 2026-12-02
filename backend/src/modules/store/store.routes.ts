@@ -9,7 +9,7 @@ import { getEnv } from "../../config/env.js";
 import { conflict, notFound } from "../../lib/errors.js";
 import { prisma } from "../../lib/prisma.js";
 import { authenticate } from "../../middleware/auth.js";
-import { requireStoreRole } from "../../middleware/tenant-rbac.js";
+import { ALL_STORE_ROLES, requireStoreRole } from "../../middleware/tenant-rbac.js";
 
 const UpdateStoreSchema = z.object({
   name: z.string().min(1).max(120).optional(),
@@ -29,20 +29,20 @@ const AddStaffSchema = z.object({
   email: z.string().email(),
   name: z.string().min(1).max(120),
   password: z.string().min(6),
-  role: z.enum(["OWNER", "CASHIER", "INVENTORY"]),
+  role: z.enum(["OWNER", "MANAGER", "CASHIER", "INVENTORY", "ACCOUNTANT"]),
 });
 
 export async function storeRoutes(server: FastifyInstance): Promise<void> {
   server.get(
     "/store/settings/",
-    { preHandler: [authenticate, requireStoreRole(["OWNER", "CASHIER", "INVENTORY"])] },
+    { preHandler: [authenticate, requireStoreRole(ALL_STORE_ROLES)] },
     async (request) => {
       const { storeId, role } = request.tenant!;
       const store = await prisma.store.findUnique({ where: { id: storeId } });
       if (!store) throw notFound("Store not found");
 
       const members =
-        role === "OWNER"
+        role === "OWNER" || role === "MANAGER"
           ? await prisma.storeMembership.findMany({
               where: { storeId },
               include: { user: { select: { id: true, email: true, name: true } } },

@@ -59,10 +59,14 @@ export default function FinancePage() {
 
   useEffect(() => {
     const active = getActiveStore(loadStoredSession());
-    if (active) {
-      setStore(active);
-      void loadFinance(active);
-    }
+    if (!active) return;
+    setStore(active);
+    void loadFinance(active);
+
+    if (typeof BroadcastChannel === "undefined") return;
+    const ch = new BroadcastChannel("pasalos_store_events");
+    ch.onmessage = () => void loadFinance(active);
+    return () => ch.close();
   }, [loadFinance]);
 
   const handleAddExpense = async (e: React.FormEvent) => {
@@ -133,7 +137,8 @@ export default function FinancePage() {
 
         {store && store.role !== "INVENTORY" && (
           <>
-            <div className="grid gap-4 lg:grid-cols-2">
+            {store.role !== "ACCOUNTANT" && (
+              <div className="grid gap-4 lg:grid-cols-2">
               <DayShiftCard
                 activeShift={activeShift}
                 recentShifts={recentShifts}
@@ -202,6 +207,7 @@ export default function FinancePage() {
                 </div>
               </div>
             </div>
+            )}
 
             <SalesHistoryCard
               sales={sales}
