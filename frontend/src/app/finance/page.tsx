@@ -135,6 +135,17 @@ export default function FinancePage() {
           </div>
         )}
 
+        {metrics && (store?.enableBatchExpiry || store?.sector === "PHARMACY") && ((metrics.expiring90Count ?? 0) > 0 || (metrics.expiredBatchCount ?? 0) > 0 || metrics.expiringSoonCount > 0) && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900">
+            <span className="font-semibold">Batch Expiry Watch</span>
+            <div className="flex flex-wrap gap-3 font-medium">
+              <span className="text-rose-700">Expired: {metrics.expiredBatchCount ?? 0}</span>
+              <span>Expiring ≤ 30d: {metrics.expiringSoonCount}</span>
+              <span>Expiring ≤ 90d: {metrics.expiring90Count ?? 0}</span>
+            </div>
+          </div>
+        )}
+
         {store && store.role !== "INVENTORY" && (
           <>
             {store.role !== "ACCOUNTANT" && (

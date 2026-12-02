@@ -87,6 +87,16 @@ class MainActivity : ComponentActivity() {
     }
   }
 
+  override fun onStart() {
+    super.onStart()
+    viewModel.onAppForegroundChanged(true)
+  }
+
+  override fun onStop() {
+    viewModel.onAppForegroundChanged(false)
+    super.onStop()
+  }
+
   override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
     if (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
       viewModel.triggerVolumeScanPulse()

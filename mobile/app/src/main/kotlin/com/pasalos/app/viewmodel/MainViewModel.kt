@@ -63,6 +63,7 @@ data class PasalOsUiState(
   val products: List<ProductDto> = emptyList(),
   val cart: List<MobileCartItem> = emptyList(),
   val priceTier: String = "RETAIL",
+  val discountAmount: Double = 0.0,
   val autoShowReceipt: Boolean = true,
   val selectedCustomerId: String? = null,
   val pendingQrPaymentMethod: String? = null,
@@ -115,6 +116,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
   val uiState: StateFlow<PasalOsUiState> = _uiState.asStateFlow()
 
   private var lastActivityMs = SystemClock.elapsedRealtime()
+  private var isAppForeground = true
   private var counterSocket: WebSocket? = null
   private var wsReconnectJob: Job? = null
 
@@ -146,16 +148,42 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     startIdleMonitor()
   }
 
+  private fun isWebBridgeNeeded(state: PasalOsUiState = _uiState.value): Boolean =
+    state.appProfile == MobileAppProfile.FAST_WEB_SCAN || state.workflowMode == MobileWorkflowMode.WEB_BRIDGE
+
   private fun startIdleMonitor() {
     viewModelScope.launch {
       while (true) {
         delay(3_000L)
         val s = _uiState.value
         val needsCam = s.workflowMode != MobileWorkflowMode.KHATA && !s.showCatalogSheet
-        if (needsCam && s.session != null && !s.isCameraStandby && (SystemClock.elapsedRealtime() - lastActivityMs) > 45_000L) {
+        if (needsCam && s.session != null && !s.isCameraStandby && (SystemClock.elapsedRealtime() - lastActivityMs) > 15_000L) {
           _uiState.update { it.copy(isCameraStandby = true) }
         }
       }
+    }
+  }
+
+  fun onAppForegroundChanged(inForeground: Boolean) {
+    isAppForeground = inForeground
+    if (!inForeground) {
+      closeCounterSocket()
+      _uiState.update { it.copy(isCameraStandby = true) }
+    } else {
+      lastActivityMs = SystemClock.elapsedRealtime()
+      if (isWebBridgeNeeded()) {
+        _uiState.value.activeStore?.let { store ->
+          _uiState.value.selectedSessionId?.let { sid -> connectCounterSocket(sid, store.storeId) }
+        }
+      }
+    }
+  }
+
+  fun toggleCameraStandby() {
+    lastActivityMs = SystemClock.elapsedRealtime()
+    _uiState.update {
+      val nextStandby = !it.isCameraStandby
+      it.copy(isCameraStandby = nextStandby, isHoldLocked = false, resetItemNonce = if (!nextStandby) it.resetItemNonce + 1 else it.resetItemNonce)
     }
   }
 
@@ -208,7 +236,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
       val nextMode = if (profile == MobileAppProfile.FAST_WEB_SCAN) MobileWorkflowMode.WEB_BRIDGE else _uiState.value.workflowMode
       authStore.setWorkflowMode(nextMode)
       _uiState.update { it.copy(appProfile = profile, workflowMode = nextMode, showCatalogSheet = false) }
-      if (profile == MobileAppProfile.FAST_WEB_SCAN) reconnectActiveSession()
+      if (profile == MobileAppProfile.FAST_WEB_SCAN || nextMode == MobileWorkflowMode.WEB_BRIDGE) {
+        reconnectActiveSession()
+      } else {
+        closeCounterSocket()
+      }
     }
   }
 
@@ -216,7 +248,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     viewModelScope.launch {
       authStore.setWorkflowMode(mode)
       _uiState.update { it.copy(workflowMode = mode, errorBanner = null, statusBanner = null) }
-      if (mode == MobileWorkflowMode.WEB_BRIDGE) reconnectActiveSession()
+      if (mode == MobileWorkflowMode.WEB_BRIDGE || _uiState.value.appProfile == MobileAppProfile.FAST_WEB_SCAN) {
+        reconnectActiveSession()
+      } else {
+        closeCounterSocket()
+      }
     }
   }
 
@@ -430,6 +466,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     _uiState.update { it.copy(priceTier = if (tier == "WHOLESALE") "WHOLESALE" else "RETAIL") }
   }
 
+  fun setCheckoutDiscount(amount: Double) {
+    _uiState.update { it.copy(discountAmount = amount.coerceAtLeast(0.0)) }
+  }
+
   fun toggleAutoShowReceipt() {
     val next = !_uiState.value.autoShowReceipt
     viewModelScope.launch { authStore.setAutoShowReceipt(next) }
@@ -573,6 +613,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
           CheckoutRequestDto(
             items = lines.map { CheckoutLineDto(it.product.id, it.quantity.toDouble()) },
             paymentMethod = paymentMethod,
+            discount = state.discountAmount,
             customerId = customerId ?: _uiState.value.selectedCustomerId,
             priceTier = tier,
           ),
@@ -590,6 +631,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
           it.copy(
             actionBusy = false,
             cart = emptyList(),
+            discountAmount = 0.0,
             selectedCustomerId = null,
             pendingQrPaymentMethod = null,
             lastCompletedReceipt = receipt,
@@ -753,6 +795,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
   }
 
+  fun createCustomer(name: String, phone: String) {
+    if (name.isBlank()) return
+    viewModelScope.launch {
+      _uiState.update { it.copy(actionBusy = true, errorBanner = null) }
+      runCatching { api.createCustomer(name, phone) }
+        .onSuccess { c ->
+          _uiState.update {
+            it.copy(actionBusy = false, selectedCustomerId = c.id, statusBanner = "Added customer ${c.name}")
+          }
+          _uiState.value.activeStore?.let { refreshStoreContext(it) }
+        }
+        .onFailure { err ->
+          _uiState.update { it.copy(actionBusy = false, errorBanner = err.message ?: "Failed to add customer") }
+        }
+    }
+  }
+
   fun sendRemoteAction(action: String, productId: String? = null, paymentMethod: String? = null) {
     val payload = buildString {
       append("""{"type":"remote_action","action":"$action"""")
@@ -804,13 +863,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
           selectedSessionId = nextSessionId,
         )
       }
-      if (nextSessionId != null) {
+      if (nextSessionId != null && isAppForeground && isWebBridgeNeeded()) {
         connectCounterSocket(nextSessionId, store.storeId)
+      } else {
+        closeCounterSocket()
       }
     }
   }
 
   private fun connectCounterSocket(sessionId: String, storeId: String) {
+    if (!isAppForeground || !isWebBridgeNeeded()) return
     closeCounterSocket()
     wsReconnectJob?.cancel()
     viewModelScope.launch {
@@ -833,12 +895,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
           override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
             _uiState.update { it.copy(wsConnected = false) }
-            scheduleWsReconnect(sessionId, storeId)
+            if (code != 1000 && isAppForeground && isWebBridgeNeeded()) {
+              scheduleWsReconnect(sessionId, storeId)
+            }
           }
 
           override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
             _uiState.update { it.copy(wsConnected = false) }
-            scheduleWsReconnect(sessionId, storeId)
+            if (isAppForeground && isWebBridgeNeeded()) {
+              scheduleWsReconnect(sessionId, storeId)
+            }
           }
         },
       )
@@ -849,7 +915,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     wsReconnectJob?.cancel()
     wsReconnectJob = viewModelScope.launch {
       delay(4_000L)
-      if (_uiState.value.session != null && _uiState.value.selectedSessionId == sessionId) {
+      if (isAppForeground && isWebBridgeNeeded() && _uiState.value.session != null && _uiState.value.selectedSessionId == sessionId) {
         connectCounterSocket(sessionId, storeId)
       }
     }

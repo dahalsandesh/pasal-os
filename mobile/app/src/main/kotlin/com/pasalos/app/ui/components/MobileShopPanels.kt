@@ -167,10 +167,14 @@ fun KhataAndTodayPanel(
   customers: List<CustomerDto>,
   busy: Boolean,
   onCollectUdharo: (customerId: String, amount: Double) -> Unit,
+  onCreateCustomer: (name: String, phone: String) -> Unit,
 ) {
   val context = LocalContext.current
   var settlingCust by remember { mutableStateOf<CustomerDto?>(null) }
   var settleAmount by remember { mutableStateOf("") }
+  var addCustOpen by remember { mutableStateOf(false) }
+  var newCustName by remember { mutableStateOf("") }
+  var newCustPhone by remember { mutableStateOf("") }
 
   Column(
     modifier = Modifier.fillMaxSize().padding(14.dp),
@@ -203,7 +207,17 @@ fun KhataAndTodayPanel(
       }
     }
 
-    Text("Customer Udharo Ledger (${customers.size})", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+      Text("Customer Udharo Ledger (${customers.size})", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+      OutlinedButton(
+        onClick = { addCustOpen = true },
+        border = BorderStroke(1.dp, BrandTeal),
+      ) { Text("+ Customer", color = BrandTeal, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
+    }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
       items(customers, key = { it.id }) { cust ->
         val due = cust.creditBalance.toDoubleOrNull() ?: 0.0
@@ -266,6 +280,34 @@ fun KhataAndTodayPanel(
         ) { Text("Save Payment") }
       },
       dismissButton = { OutlinedButton(onClick = { settlingCust = null }) { Text("Cancel") } },
+    )
+  }
+
+  if (addCustOpen) {
+    AlertDialog(
+      onDismissRequest = { addCustOpen = false },
+      containerColor = CardSurface,
+      title = { Text("Add Udharo Customer", color = TextPrimary, fontWeight = FontWeight.Bold) },
+      text = {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          OutlinedTextField(value = newCustName, onValueChange = { newCustName = it }, label = { Text("Customer Name") }, singleLine = true)
+          OutlinedTextField(value = newCustPhone, onValueChange = { newCustPhone = it }, label = { Text("Phone (Optional)") }, singleLine = true)
+        }
+      },
+      confirmButton = {
+        Button(
+          onClick = {
+            if (newCustName.isNotBlank()) {
+              onCreateCustomer(newCustName, newCustPhone)
+              newCustName = ""
+              newCustPhone = ""
+              addCustOpen = false
+            }
+          },
+          colors = ButtonDefaults.buttonColors(containerColor = BrandTeal, contentColor = Color.White),
+        ) { Text("Save Customer") }
+      },
+      dismissButton = { OutlinedButton(onClick = { addCustOpen = false }) { Text("Cancel") } },
     )
   }
 }

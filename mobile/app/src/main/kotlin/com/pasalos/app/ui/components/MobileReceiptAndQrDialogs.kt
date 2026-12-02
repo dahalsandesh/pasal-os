@@ -69,6 +69,7 @@ fun MobilePaymentQrDialog(
   store: StoreSummaryDto,
   cart: List<MobileCartItem>,
   priceTier: String,
+  discountAmount: Double = 0.0,
   busy: Boolean,
   onConfirmPaid: () -> Unit,
   onOpenQrSetup: () -> Unit,
@@ -76,8 +77,8 @@ fun MobilePaymentQrDialog(
 ) {
   val clipboard = LocalClipboardManager.current
   var copiedNotice by remember { mutableStateOf(false) }
-  val total = remember(cart, priceTier) {
-    cart.sumOf { it.product.unitPriceFor(priceTier) * it.quantity }
+  val total = remember(cart, priceTier, discountAmount) {
+    (cart.sumOf { it.product.unitPriceFor(priceTier) * it.quantity } - discountAmount).coerceAtLeast(0.01)
   }
   val reference = remember(total) { "POS-${System.currentTimeMillis() % 10000}" }
   val payload = remember(store, total, reference) {

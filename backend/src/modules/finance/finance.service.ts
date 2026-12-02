@@ -188,17 +188,25 @@ export async function getDashboardMetrics(params: {
   const lowStockCount = products.filter((p) => p.totalStock.lte(p.lowStockThreshold)).length;
 
   let expiringSoonCount = 0;
-  if (params.sector === "PHARMACY") {
-    const today = new Date();
-    const plus30 = new Date(today.getTime() + 30 * 24 * 60 * 60 * 1000);
-    expiringSoonCount = await prisma.productBatch.count({
-      where: {
-        storeId: params.storeId,
-        quantityRemaining: { gt: 0 },
-        expiryDate: { gte: today, lte: plus30 },
-      },
-    });
-  }
+  let expiring90Count = 0;
+  let expiredBatchCount = 0;
+  const today = new Date();
+  const plus30 = new Date(today.getTime() + 30 * 24 * 60 * 60 * 1000);
+  const plus90 = new Date(today.getTime() + 90 * 24 * 60 * 60 * 1000);
+  const [c30, c90, cExpired] = await Promise.all([
+    prisma.productBatch.count({
+      where: { storeId: params.storeId, quantityRemaining: { gt: 0 }, expiryDate: { gte: today, lte: plus30 } },
+    }),
+    prisma.productBatch.count({
+      where: { storeId: params.storeId, quantityRemaining: { gt: 0 }, expiryDate: { gte: today, lte: plus90 } },
+    }),
+    prisma.productBatch.count({
+      where: { storeId: params.storeId, quantityRemaining: { gt: 0 }, expiryDate: { lt: today } },
+    }),
+  ]);
+  expiringSoonCount = c30;
+  expiring90Count = c90;
+  expiredBatchCount = cExpired;
 
   const topItems = Array.from(itemCounts.values())
     .sort((a, b) => b.revenue - a.revenue)
@@ -219,6 +227,8 @@ export async function getDashboardMetrics(params: {
       : {}),
     lowStockCount,
     expiringSoonCount,
+    expiring90Count,
+    expiredBatchCount,
     totalCustomerUdharo: (totalUdharo._sum.creditBalance ?? toDecimal(0)).toFixed(2),
     totalSupplierPayable: (totalPayable._sum.payableBalance ?? toDecimal(0)).toFixed(2),
     topItems,

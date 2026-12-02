@@ -15,6 +15,7 @@ import {
 import { adjustProductStockAtomic } from "./inventory-adjust.service.js";
 import { importProductsFromCsv } from "./inventory-csv.service.js";
 import { seedStarterCatalogForStore } from "./inventory-starter.service.js";
+import { returnStockToSupplierAtomic } from "./purchase-return.service.js";
 import {
   createStoreProduct,
   listStoreProducts,
@@ -167,6 +168,35 @@ export async function inventoryRoutes(server: FastifyInstance): Promise<void> {
         reason: body.reason,
         notes: body.notes,
       });
+    },
+  );
+
+  server.post(
+    "/inventory/purchase-return/",
+    { preHandler: [authenticate, requireStoreRole(INVENTORY_MANAGE_ROLES)] },
+    async (request, reply) => {
+      const body = z
+        .object({
+          productId: z.string().min(1),
+          supplierId: z.string().nullable().optional(),
+          batchId: z.string().nullable().optional(),
+          quantity: z.union([z.number(), z.string()]),
+          unitCost: z.union([z.number(), z.string()]).optional(),
+          reason: z.string().max(200).optional(),
+        })
+        .parse(request.body);
+
+      const res = await returnStockToSupplierAtomic({
+        storeId: request.tenant!.storeId,
+        productId: body.productId,
+        userId: request.tenant!.userId,
+        supplierId: body.supplierId,
+        batchId: body.batchId,
+        quantity: body.quantity,
+        unitCost: body.unitCost,
+        reason: body.reason,
+      });
+      return reply.code(201).send(res);
     },
   );
 

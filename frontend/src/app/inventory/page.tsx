@@ -4,27 +4,26 @@
  * Inventory workspace supporting Day-1 onboarding, barcode-less item filtering & linking,
  * per-row +Stock shortcuts, mobile responsive cards, and live cross-tab synchronization.
  */
-import { Barcode, Boxes, History, PackagePlus, Pencil, Plus, QrCode, Search, Upload } from "lucide-react";
+import { Barcode, PackagePlus, Pencil, QrCode } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { CsvImportModal } from "@/components/inventory/CsvImportModal";
 import { EmptyCatalogCard } from "@/components/inventory/EmptyCatalogCard";
 import { InventoryMobileList } from "@/components/inventory/InventoryMobileList";
 import { InventoryMovementsModal } from "@/components/inventory/InventoryMovementsModal";
+import { InventoryToolbar, type InvFilter } from "@/components/inventory/InventoryToolbar";
 import { LabelPrintModal } from "@/components/inventory/LabelPrintModal";
 import { LinkBarcodeModal } from "@/components/inventory/LinkBarcodeModal";
 import { ProductBatchesModal } from "@/components/inventory/ProductBatchesModal";
 import { ProductCreateModal } from "@/components/inventory/ProductCreateModal";
+import { PurchaseReturnModal } from "@/components/inventory/PurchaseReturnModal";
 import { QuickStockInModal } from "@/components/inventory/QuickStockInModal";
 import { AppShell } from "@/components/layout/AppShell";
 import { ProductThumb } from "@/components/ui/CodeGraphics";
+import { WebCameraScannerModal } from "@/components/ui/WebCameraScannerModal";
 import { apiFetch, getActiveStore, loadStoredSession } from "@/lib/api-client";
-import { useLocale } from "@/lib/i18n";
 import type { ProductItem, StoreSummary, SupplierItem } from "@/lib/types";
 
-type InvFilter = "all" | "low_stock" | "missing_barcode" | "expiring_soon" | "expired" | "menu_only";
-
 export default function InventoryPage() {
-  const { t } = useLocale();
   const [store, setStore] = useState<StoreSummary | null>(null);
   const [items, setItems] = useState<ProductItem[]>([]);
   const [suppliers, setSuppliers] = useState<SupplierItem[]>([]);
@@ -36,6 +35,8 @@ export default function InventoryPage() {
   const [linkProduct, setLinkProduct] = useState<ProductItem | null>(null);
   const [showCsv, setShowCsv] = useState(false);
   const [showMovements, setShowMovements] = useState(false);
+  const [showPurchaseReturn, setShowPurchaseReturn] = useState(false);
+  const [camOpen, setCamOpen] = useState(false);
   const [batchProduct, setBatchProduct] = useState<ProductItem | null>(null);
   const [labelProduct, setLabelProduct] = useState<ProductItem | null>(null);
 
@@ -63,18 +64,11 @@ export default function InventoryPage() {
   }, [filter, query, loadData]);
 
   const canManage = store?.role === "OWNER" || store?.role === "MANAGER" || store?.role === "INVENTORY";
+  const showExpiry = Boolean(store?.enableBatchExpiry || store?.sector === "PHARMACY");
+  const isSimple = store?.simpleMode ?? true;
   const expiredCount = items.filter((p) => p.hasExpiredStock).length;
   const lowCount = items.filter((p) => Number(p.totalStock) <= Number(p.lowStockThreshold)).length;
   const missingBarcodeCount = items.filter((p) => !p.barcode).length;
-
-  const filterTabs: Array<{ id: InvFilter; label: string; show: boolean }> = [
-    { id: "all", label: "All Items", show: true },
-    { id: "low_stock", label: `Low Stock (${lowCount})`, show: true },
-    { id: "missing_barcode", label: `No Barcode (${missingBarcodeCount})`, show: true },
-    { id: "expiring_soon", label: "Expiring 60d", show: store?.sector === "PHARMACY" },
-    { id: "expired", label: expiredCount > 0 ? `Expired (${expiredCount})` : "Expired", show: store?.sector === "PHARMACY" },
-    { id: "menu_only", label: "Cafe Menu", show: store?.sector === "CAFE" },
-  ];
 
   return (
     <AppShell
@@ -85,55 +79,23 @@ export default function InventoryPage() {
       }}
     >
       <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {filterTabs.filter((x) => x.show).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setFilter(tab.id)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                  filter === tab.id
-                    ? "bg-[#0f766e] text-white shadow-xs"
-                    : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-
-          {canManage && (
-            <div className="flex flex-wrap items-center gap-2">
-              <button type="button" onClick={() => setShowMovements(true)} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
-                <History className="h-3.5 w-3.5 text-slate-500" />
-                {t("stock_ledger")}
-              </button>
-              <button type="button" onClick={() => { setStockInProductId(null); setShowStockIn(true); }} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
-                <Boxes className="h-3.5 w-3.5 text-teal-700" />
-                {t("stock_in")}
-              </button>
-              <button type="button" onClick={() => setShowCsv(true)} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
-                <Upload className="h-3.5 w-3.5 text-slate-500" />
-                CSV
-              </button>
-              <button type="button" onClick={() => setModalProduct("new")} className="inline-flex items-center gap-1.5 rounded-lg bg-[#0f766e] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#115e59]">
-                <Plus className="h-3.5 w-3.5" />
-                {t("add_product")}
-              </button>
-            </div>
-          )}
-        </div>
-
-        <div className="flex h-10 items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3.5 shadow-xs focus-within:border-teal-600">
-          <Search className="h-4 w-4 text-slate-400" />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Filter by product name, SKU, barcode, or composition..."
-            className="w-full bg-transparent text-xs text-slate-900 placeholder:text-slate-400 outline-none"
-          />
-        </div>
+        <InventoryToolbar
+          filter={filter}
+          query={query}
+          canManage={canManage}
+          isSimple={isSimple}
+          showExpiry={showExpiry}
+          showReturn={(showExpiry || !isSimple || Boolean(store?.enableWholesale) || store?.sector === "CLOTHING") && items.length > 0}
+          counts={{ low: lowCount, missingBarcode: missingBarcodeCount, expired: expiredCount }}
+          onFilter={setFilter}
+          onQuery={setQuery}
+          onOpenCam={() => setCamOpen(true)}
+          onOpenMovements={() => setShowMovements(true)}
+          onOpenReturn={() => setShowPurchaseReturn(true)}
+          onOpenStockIn={() => { setStockInProductId(null); setShowStockIn(true); }}
+          onOpenCsv={() => setShowCsv(true)}
+          onOpenAdd={() => setModalProduct("new")}
+        />
 
         {store && items.length === 0 && filter === "all" && !query.trim() ? (
           <EmptyCatalogCard
@@ -168,7 +130,7 @@ export default function InventoryPage() {
                       <th className="px-4 py-3 text-right">Stock</th>
                       {store?.role !== "CASHIER" && <th className="px-4 py-3 text-right">Cost NPR</th>}
                       <th className="px-4 py-3 text-right">Sell NPR</th>
-                      {store?.sector === "PHARMACY" && <th className="px-4 py-3">Expiry / Batch</th>}
+                      {showExpiry && <th className="px-4 py-3">Expiry / Batch</th>}
                       <th className="px-5 py-3 text-right">Quick Tools</th>
                     </tr>
                   </thead>
@@ -225,7 +187,7 @@ export default function InventoryPage() {
                             <td className="px-4 py-3 text-right font-semibold tabular-nums text-slate-900">
                               {Number(p.sellingPrice).toFixed(2)}
                             </td>
-                            {store?.sector === "PHARMACY" && (
+                            {showExpiry && (
                               <td className="px-4 py-3">
                                 <button type="button" onClick={() => setBatchProduct(p)} className={`rounded-md border px-2.5 py-1 text-[11px] font-semibold ${p.hasExpiredStock ? "border-rose-200 bg-rose-50 text-rose-700" : "border-teal-200 bg-teal-50 text-teal-700 hover:bg-teal-100"}`}>
                                   {p.nearestExpiryDate ? new Date(p.nearestExpiryDate).toLocaleDateString() : "Batches"}
@@ -281,6 +243,20 @@ export default function InventoryPage() {
         <LabelPrintModal product={labelProduct} storeName={store.storeName} onClose={() => setLabelProduct(null)} />
       )}
       {showMovements && <InventoryMovementsModal onClose={() => setShowMovements(false)} />}
+      {showPurchaseReturn && store && (
+        <PurchaseReturnModal products={items} suppliers={suppliers} onReturned={() => { setShowPurchaseReturn(false); void loadData(store, filter, query); }} onClose={() => setShowPurchaseReturn(false)} />
+      )}
+      {camOpen && (
+        <WebCameraScannerModal
+          title="Scan Product Barcode"
+          onDetected={(code) => {
+            setCamOpen(false);
+            setFilter("all");
+            setQuery(code);
+          }}
+          onClose={() => setCamOpen(false)}
+        />
+      )}
     </AppShell>
   );
 }

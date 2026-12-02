@@ -29,6 +29,10 @@ export interface AuthTokenBundle {
     bankAccountName: string;
     bankAccountNumber: string;
     qrAutoFillRemarks: boolean;
+    simpleMode: boolean;
+    enableWholesale: boolean;
+    enableBatchExpiry: boolean;
+    enableStaffRoles: boolean;
     receiptFooter: string;
   }>;
 }
@@ -70,6 +74,10 @@ export async function registerOwnerWithStore(
         sector: input.sector,
         phone: input.storePhone?.trim() ?? "",
         address: input.storeAddress?.trim() ?? "",
+        simpleMode: true,
+        enableBatchExpiry: input.sector === "PHARMACY",
+        enableWholesale: input.sector === "CLOTHING" || input.sector === "STATIONERY",
+        enableStaffRoles: false,
       },
     });
 
@@ -178,6 +186,10 @@ export async function issueTokenBundle(
       bankAccountName: m.store.bankAccountName,
       bankAccountNumber: m.store.bankAccountNumber,
       qrAutoFillRemarks: m.store.qrAutoFillRemarks,
+      simpleMode: m.store.simpleMode,
+      enableWholesale: m.store.enableWholesale,
+      enableBatchExpiry: m.store.enableBatchExpiry,
+      enableStaffRoles: m.store.enableStaffRoles,
       receiptFooter: m.store.receiptFooter,
     })),
   };

@@ -3,9 +3,10 @@
 /**
  * Searchable POS item grid pairing USB barcode wedge input with clean clickable cards.
  */
-import { Barcode, Search } from "lucide-react";
-import type { RefObject } from "react";
+import { Barcode, Camera, Search } from "lucide-react";
+import { useState, type RefObject } from "react";
 import { ProductThumb } from "@/components/ui/CodeGraphics";
+import { WebCameraScannerModal } from "@/components/ui/WebCameraScannerModal";
 import type { PriceTier, ProductItem, StoreSector } from "@/lib/types";
 
 export function PosProductGrid({
@@ -33,9 +34,11 @@ export function PosProductGrid({
   onBarcodeSubmit: (code: string) => void;
   onSelectProduct: (p: ProductItem) => void;
 }) {
+  const [camOpen, setCamOpen] = useState(false);
+
   const filtered = products.filter((p) => {
     if (!query.trim()) {
-      return sector === "CAFE" ? p.isMenuItem || products.length <= 20 : true;
+      return true;
     }
     const q = query.trim().toLowerCase();
     return (
@@ -65,6 +68,15 @@ export function PosProductGrid({
             placeholder="Scan Barcode (F8) + Enter..."
             className="w-full bg-transparent text-xs text-slate-900 placeholder:text-slate-400 outline-none"
           />
+          <button
+            type="button"
+            onClick={() => setCamOpen(true)}
+            title="Scan with Phone / Mac Camera"
+            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-teal-200 bg-teal-50 px-2 py-1 text-[11px] font-semibold text-teal-800 hover:bg-teal-100"
+          >
+            <Camera className="h-3.5 w-3.5" />
+            Cam
+          </button>
         </form>
 
         <div className="flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 shadow-xs focus-within:border-teal-600">
@@ -132,6 +144,16 @@ export function PosProductGrid({
             );
           })}
         </div>
+      )}
+      {camOpen && (
+        <WebCameraScannerModal
+          title="Scan Item Barcode"
+          onDetected={(code) => {
+            setCamOpen(false);
+            onBarcodeSubmit(code);
+          }}
+          onClose={() => setCamOpen(false)}
+        />
       )}
     </div>
   );

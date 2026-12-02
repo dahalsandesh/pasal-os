@@ -67,12 +67,15 @@ import com.pasalos.app.ui.theme.TextSecondary
 fun CheckoutBottomPanel(
   cart: List<MobileCartItem>,
   priceTier: String,
+  showWholesaleToggle: Boolean,
+  discountAmount: Double,
   autoShowReceipt: Boolean,
   hasLastReceipt: Boolean,
   customers: List<CustomerDto>,
   selectedCustomerId: String?,
   busy: Boolean,
   onSetPriceTier: (String) -> Unit,
+  onSetDiscount: (Double) -> Unit,
   onToggleAutoShowReceipt: () -> Unit,
   onOpenLastReceipt: () -> Unit,
   onOpenQrSetup: () -> Unit,
@@ -81,8 +84,11 @@ fun CheckoutBottomPanel(
   onChangeQty: (String, Int) -> Unit,
   onCheckout: (String) -> Unit,
 ) {
-  val total = cart.sumOf { it.product.unitPriceFor(priceTier) * it.quantity }
+  val subtotal = cart.sumOf { it.product.unitPriceFor(priceTier) * it.quantity }
+  val netTotal = (subtotal - discountAmount).coerceAtLeast(0.0)
   var custMenuOpen by remember { mutableStateOf(false) }
+  var discDialogOpen by remember { mutableStateOf(false) }
+  var discInput by remember(discountAmount) { mutableStateOf(if (discountAmount > 0) discountAmount.toString() else "") }
   val selectedCust = customers.firstOrNull { it.id == selectedCustomerId }
 
   Surface(
@@ -106,25 +112,43 @@ fun CheckoutBottomPanel(
             Icon(Icons.Rounded.Search, null, tint = BrandTeal)
             Text("Catalog", color = BrandTeal, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
           }
-          Text("NPR ${"%.2f".format(total)}", color = BrandTeal, fontWeight = FontWeight.Bold)
+          Text("NPR ${"%.2f".format(netTotal)}", color = BrandTeal, fontWeight = FontWeight.Bold)
         }
       }
 
       Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        val nextTier = if (priceTier == "WHOLESALE") "RETAIL" else "WHOLESALE"
-        Surface(
-          onClick = { onSetPriceTier(nextTier) },
-          color = if (priceTier == "WHOLESALE") BrandTealSoft else MutedSurface,
-          shape = RoundedCornerShape(8.dp),
-          border = BorderStroke(1.dp, if (priceTier == "WHOLESALE") BrandTeal else BorderSlate),
-        ) {
-          Text(
-            if (priceTier == "WHOLESALE") "Wholesale Rate" else "Retail Rate",
-            color = if (priceTier == "WHOLESALE") BrandTeal else TextPrimary,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-          )
+        if (showWholesaleToggle) {
+          val nextTier = if (priceTier == "WHOLESALE") "RETAIL" else "WHOLESALE"
+          Surface(
+            onClick = { onSetPriceTier(nextTier) },
+            color = if (priceTier == "WHOLESALE") BrandTealSoft else MutedSurface,
+            shape = RoundedCornerShape(8.dp),
+            border = BorderStroke(1.dp, if (priceTier == "WHOLESALE") BrandTeal else BorderSlate),
+          ) {
+            Text(
+              if (priceTier == "WHOLESALE") "Wholesale" else "Retail",
+              color = if (priceTier == "WHOLESALE") BrandTeal else TextPrimary,
+              fontSize = 10.sp,
+              fontWeight = FontWeight.SemiBold,
+              modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+            )
+          }
+        }
+        if (cart.isNotEmpty()) {
+          Surface(
+            onClick = { discDialogOpen = true },
+            color = if (discountAmount > 0) BrandTealSoft else MutedSurface,
+            shape = RoundedCornerShape(8.dp),
+            border = BorderStroke(1.dp, if (discountAmount > 0) BrandTeal else BorderSlate),
+          ) {
+            Text(
+              if (discountAmount > 0) "Disc: -${"%.0f".format(discountAmount)}" else "Discount",
+              color = if (discountAmount > 0) BrandTeal else TextPrimary,
+              fontSize = 10.sp,
+              fontWeight = FontWeight.SemiBold,
+              modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+            )
+          }
         }
         Surface(
           onClick = onToggleAutoShowReceipt,
@@ -243,6 +267,32 @@ fun CheckoutBottomPanel(
       }
     }
   }
+
+  if (discDialogOpen) {
+    AlertDialog(
+      onDismissRequest = { discDialogOpen = false },
+      containerColor = CardSurface,
+      title = { Text("Bill Discount / Round-Off", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp) },
+      text = {
+        OutlinedTextField(
+          value = discInput,
+          onValueChange = { discInput = it },
+          label = { Text("Discount Amount (NPR)") },
+          singleLine = true,
+        )
+      },
+      confirmButton = {
+        Button(
+          onClick = {
+            onSetDiscount(discInput.toDoubleOrNull()?.coerceAtMost(subtotal) ?: 0.0)
+            discDialogOpen = false
+          },
+          colors = ButtonDefaults.buttonColors(containerColor = BrandTeal, contentColor = Color.White),
+        ) { Text("Apply") }
+      },
+      dismissButton = { OutlinedButton(onClick = { discDialogOpen = false }) { Text("Cancel") } },
+    )
+  }
 }
 
 /**
@@ -353,6 +403,7 @@ fun WebBridgeBottomPanel(
 fun StockInModalDialog(
   lookup: BarcodeLookupDto,
   isPharmacy: Boolean,
+  showWholesaleFields: Boolean = false,
   suppliers: List<SupplierDto>,
   existingProducts: List<ProductDto>,
   busy: Boolean,
@@ -434,9 +485,11 @@ fun StockInModalDialog(
         Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
           if (lookup.product == null) {
             OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Product Name") })
-            OutlinedTextField(value = selling, onValueChange = { selling = it }, label = { Text("Retail Price (NPR)") })
-            OutlinedTextField(value = wholesale, onValueChange = { wholesale = it }, label = { Text("Wholesale Price (NPR Optional)") })
-            OutlinedTextField(value = variant, onValueChange = { variant = it }, label = { Text("Size / Color / Pack (Optional)") })
+            OutlinedTextField(value = selling, onValueChange = { selling = it }, label = { Text(if (showWholesaleFields) "Retail Price (NPR)" else "Selling Price (NPR)") })
+            if (showWholesaleFields) {
+              OutlinedTextField(value = wholesale, onValueChange = { wholesale = it }, label = { Text("Wholesale Price (NPR Optional)") })
+              OutlinedTextField(value = variant, onValueChange = { variant = it }, label = { Text("Size / Color / Pack (Optional)") })
+            }
           } else {
             Text("In Stock: ${lookup.product.totalStock} ${lookup.product.baseUnit}", color = BrandTeal, fontWeight = FontWeight.Bold, fontSize = 12.sp)
           }

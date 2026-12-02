@@ -129,4 +129,73 @@ describe("Starter Onboarding, Barcode Link, Clothing Wholesale & Bank QR Setting
     expect(bankPatch.json().store.bankName).toBe("Nabil Bank");
     expect(bankPatch.json().store.qrAutoFillRemarks).toBe(false);
   });
+
+  it("handles Purchase Return to supplier atomically and defaults store module toggles by sector", async () => {
+    const auth = await registerFixture(app, "pharma-ret@test.np", "Himal Meds", "PHARMACY");
+    const settingsRes = await app.inject({
+      method: "GET",
+      url: "/api/v1/store/settings/",
+      headers: auth.headers,
+    });
+    expect(settingsRes.statusCode).toBe(200);
+    const store = (settingsRes.json() as { store: { enableBatchExpiry: boolean; enableWholesale: boolean; simpleMode: boolean } }).store;
+    expect(store.enableBatchExpiry).toBe(true);
+    expect(store.enableWholesale).toBe(false);
+    expect(store.simpleMode).toBe(true);
+
+    const supRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/suppliers/",
+      headers: auth.headers,
+      payload: { name: "Deurali Pharma Dist", phone: "9801112233" },
+    });
+    const supId = (supRes.json() as { id: string }).id;
+
+    const prodRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/products/",
+      headers: auth.headers,
+      payload: { name: "Azithro 500mg", costPrice: 100, sellingPrice: 130, totalStock: 0 },
+    });
+    const prodId = (prodRes.json() as { id: string }).id;
+
+    const stockIn = await app.inject({
+      method: "POST",
+      url: "/api/v1/stock-in/",
+      headers: auth.headers,
+      payload: {
+        supplierId: supId,
+        paidAmount: 0,
+        paymentMethod: "CREDIT_UDHARO",
+        items: [{ productId: prodId, quantity: 10, unitCost: 100, batchNumber: "B-RET1", expiryDate: "2027-06-01" }],
+      },
+    });
+    expect(stockIn.statusCode).toBe(201);
+
+    const batchesRes = await app.inject({
+      method: "GET",
+      url: `/api/v1/products/${prodId}/batches/`,
+      headers: auth.headers,
+    });
+    const batchId = (batchesRes.json() as { batches: Array<{ id: string }> }).batches[0]!.id;
+
+    const retRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/inventory/purchase-return/",
+      headers: auth.headers,
+      payload: {
+        productId: prodId,
+        supplierId: supId,
+        batchId,
+        quantity: 4,
+        unitCost: 100,
+        reason: "Near expiry manufacturer return",
+      },
+    });
+    expect(retRes.statusCode).toBe(201);
+    const body = retRes.json() as { totalStock: string; returnedQty: string; supplierPayableBalance: string };
+    expect(body.totalStock).toBe("6.00");
+    expect(body.returnedQty).toBe("4.00");
+    expect(body.supplierPayableBalance).toBe("600.00");
+  });
 });

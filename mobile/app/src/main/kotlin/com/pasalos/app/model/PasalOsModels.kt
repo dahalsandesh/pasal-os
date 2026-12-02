@@ -45,6 +45,10 @@ data class StoreSummaryDto(
   val bankAccountName: String = "",
   val bankAccountNumber: String = "",
   val qrAutoFillRemarks: Boolean = true,
+  val simpleMode: Boolean = true,
+  val enableWholesale: Boolean = false,
+  val enableBatchExpiry: Boolean = false,
+  val enableStaffRoles: Boolean = false,
   val receiptFooter: String = "",
 )
 
@@ -76,6 +80,10 @@ data class StoreRawDto(
   val bankAccountName: String = "",
   val bankAccountNumber: String = "",
   val qrAutoFillRemarks: Boolean = true,
+  val simpleMode: Boolean = true,
+  val enableWholesale: Boolean = false,
+  val enableBatchExpiry: Boolean = false,
+  val enableStaffRoles: Boolean = false,
   val receiptFooter: String = "",
 )
 
@@ -175,6 +183,12 @@ data class SettleUdharoRequestDto(
 )
 
 @Serializable
+data class CustomerCreateRequestDto(
+  val name: String,
+  val phone: String = "",
+)
+
+@Serializable
 data class ScanSessionDto(
   val id: String,
   val label: String,
@@ -208,6 +222,7 @@ data class CheckoutLineDto(
 data class CheckoutRequestDto(
   val items: List<CheckoutLineDto>,
   val paymentMethod: String,
+  val discount: Double = 0.0,
   val customerId: String? = null,
   val priceTier: String = "RETAIL",
   val source: String = "PASALOS_MOBILE",
@@ -274,6 +289,9 @@ data class DashboardMetricsDto(
   val todayDigital: String = "0.00",
   val totalCustomerUdharo: String = "0.00",
   val lowStockCount: Int = 0,
+  val expiringSoonCount: Int = 0,
+  val expiring90Count: Int = 0,
+  val expiredBatchCount: Int = 0,
 )
 
 @Serializable

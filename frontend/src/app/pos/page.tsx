@@ -7,7 +7,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EmptyCatalogCard } from "@/components/inventory/EmptyCatalogCard";
 import { AppShell } from "@/components/layout/AppShell";
-import { CafeTabsPanel } from "@/components/pos/CafeTabsPanel";
 import { PosBridgeBanner } from "@/components/pos/PosBridgeBanner";
 import { PosCartPanel } from "@/components/pos/PosCartPanel";
 import { PosOverlays } from "@/components/pos/PosOverlays";
@@ -34,7 +33,6 @@ export default function PosPage() {
   const [products, setProducts] = useState<ProductItem[]>([]);
   const [customers, setCustomers] = useState<CustomerItem[]>([]);
   const [suppliers, setSuppliers] = useState<SupplierItem[]>([]);
-  const [tabs, setTabs] = useState<SaleRecord[]>([]);
   const [query, setQuery] = useState("");
   const [barcodeInput, setBarcodeInput] = useState("");
   const [cart, setCart] = useState<CartLineDraft[]>([]);
@@ -63,12 +61,6 @@ export default function PosPage() {
       if (activeStore.role !== "CASHIER" && activeStore.role !== "ACCOUNTANT") {
         const supRes = await apiFetch<{ suppliers: SupplierItem[] }>("/suppliers/").catch(() => ({ suppliers: [] }));
         setSuppliers(supRes.suppliers);
-      }
-      if (activeStore.sector === "CAFE") {
-        const tabRes = await apiFetch<{ tabs: SaleRecord[] }>("/sales/tabs/");
-        setTabs(tabRes.tabs);
-      } else {
-        setTabs([]);
       }
     } catch (err) {
       notify("error", "Catalog load failed", err instanceof Error ? err.message : undefined);
@@ -202,67 +194,47 @@ export default function PosPage() {
         {store && products.length === 0 ? (
           <EmptyCatalogCard sector={store.sector} canManage={canManage} onSeeded={() => void loadPosData(store)} />
         ) : (
-          <>
-            {store?.sector === "CAFE" && (
-              <CafeTabsPanel
-                tabs={tabs}
-                cartLines={cart}
-                onParkCartToTab={async (tableLabel, existingTabId) => {
-                  await apiFetch("/sales/tabs/", {
-                    method: "POST",
-                    body: JSON.stringify({ tabId: existingTabId, tableLabel, items: cart.map((c) => ({ productId: c.productId, quantity: c.quantity })) }),
-                  });
-                  setCart([]);
-                  notify("info", `Parked onto ${tableLabel}`);
-                  void loadPosData(store);
-                }}
-                onCloseTab={async (tabId, method) => {
-                  const sale = await apiFetch<SaleRecord>(`/sales/tabs/${tabId}/close/`, { method: "POST", body: JSON.stringify({ paymentMethod: method }) });
-                  setCompletedSale(sale);
-                  notify("success", `Closed tab #${sale.invoiceNumber}`);
-                  void loadPosData(store);
-                }}
+          <div className="grid gap-5 lg:grid-cols-12">
+            <div className="lg:col-span-7">
+              <PosProductGrid
+                sector={store?.sector}
+                priceTier={priceTier}
+                products={products}
+                query={query}
+                barcodeInput={barcodeInput}
+                barcodeRef={barcodeRef}
+                searchRef={searchRef}
+                onQueryChange={setQuery}
+                onBarcodeChange={setBarcodeInput}
+                onBarcodeSubmit={(code) => void handleBarcodeLookup(code)}
+                onSelectProduct={addProductToCart}
               />
-            )}
-
-            <div className="grid gap-5 lg:grid-cols-12">
-              <div className="lg:col-span-7">
-                <PosProductGrid
-                  sector={store?.sector}
-                  priceTier={priceTier}
-                  products={products}
-                  query={query}
-                  barcodeInput={barcodeInput}
-                  barcodeRef={barcodeRef}
-                  searchRef={searchRef}
-                  onQueryChange={setQuery}
-                  onBarcodeChange={setBarcodeInput}
-                  onBarcodeSubmit={(code) => void handleBarcodeLookup(code)}
-                  onSelectProduct={addProductToCart}
-                />
-              </div>
-              <div id="pos-checkout-section" className="lg:col-span-5">
-                <PosCartPanel
-                  store={store}
-                  lines={cart}
-                  customers={customers}
-                  priceTier={priceTier}
-                  onChangePriceTier={(nextTier) => {
-                    setPriceTier(nextTier);
-                    setCart((prev) => switchCartPriceTier(prev, nextTier));
-                  }}
-                  remoteTrigger={remoteTrigger}
-                  onChangeQty={(productId, delta) =>
-                    setCart((prev) =>
-                      prev.map((l) => (l.productId === productId ? { ...l, quantity: Math.round((l.quantity + delta) * 100) / 100 } : l)).filter((l) => l.quantity > 0),
-                    )
-                  }
-                  onClear={() => setCart([])}
-                  onCheckout={handleCheckout}
-                />
-              </div>
             </div>
-          </>
+            <div id="pos-checkout-section" className="lg:col-span-5">
+              <PosCartPanel
+                store={store}
+                lines={cart}
+                customers={customers}
+                priceTier={priceTier}
+                onChangePriceTier={
+                  store?.enableWholesale || store?.sector === "CLOTHING" || store?.sector === "STATIONERY"
+                    ? (nextTier) => {
+                        setPriceTier(nextTier);
+                        setCart((prev) => switchCartPriceTier(prev, nextTier));
+                      }
+                    : undefined
+                }
+                remoteTrigger={remoteTrigger}
+                onChangeQty={(productId, delta) =>
+                  setCart((prev) =>
+                    prev.map((l) => (l.productId === productId ? { ...l, quantity: Math.round((l.quantity + delta) * 100) / 100 } : l)).filter((l) => l.quantity > 0),
+                  )
+                }
+                onClear={() => setCart([])}
+                onCheckout={handleCheckout}
+              />
+            </div>
+          </div>
         )}
       </div>
 

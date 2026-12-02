@@ -29,6 +29,10 @@ export interface StoreSummary {
   bankAccountName?: string;
   bankAccountNumber?: string;
   qrAutoFillRemarks?: boolean;
+  simpleMode?: boolean;
+  enableWholesale?: boolean;
+  enableBatchExpiry?: boolean;
+  enableStaffRoles?: boolean;
   receiptFooter?: string;
 }
 
@@ -162,6 +166,8 @@ export interface DashboardMetrics {
   todayNetProfit?: string;
   lowStockCount: number;
   expiringSoonCount: number;
+  expiring90Count?: number;
+  expiredBatchCount?: number;
   totalCustomerUdharo: string;
   totalSupplierPayable: string;
   topItems: Array<{ name: string; qty: number; revenue: number }>;
@@ -256,6 +262,10 @@ export interface StoreSettingsResponse {
     bankAccountName?: string;
     bankAccountNumber?: string;
     qrAutoFillRemarks?: boolean;
+    simpleMode?: boolean;
+    enableWholesale?: boolean;
+    enableBatchExpiry?: boolean;
+    enableStaffRoles?: boolean;
     receiptFooter: string;
   };
   role: MemberRole;
@@ -275,7 +285,7 @@ export interface StoreSettingsResponse {
 export interface StockMovementItem {
   id: string;
   productId: string;
-  movementType: "SALE" | "VOID_RETURN" | "STOCK_IN" | "ADJUSTMENT";
+  movementType: "SALE" | "VOID_RETURN" | "STOCK_IN" | "PURCHASE_RETURN" | "ADJUSTMENT";
   quantityDelta: string;
   referenceId: string;
   reason: string;

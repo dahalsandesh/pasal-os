@@ -12,6 +12,7 @@ const FIELD_CLS =
 
 export function ProductAdvancedFields(props: {
   sector: StoreSector;
+  enableBatchExpiry?: boolean;
   isEdit: boolean;
   name: string;
   imageUrl: string;
@@ -92,7 +93,7 @@ export function ProductAdvancedFields(props: {
         </div>
       </div>
 
-      {props.sector === "PHARMACY" && (
+      {(props.sector === "PHARMACY" || props.enableBatchExpiry) && (
         <div className="space-y-2 border-t border-slate-200 pt-2.5">
           <input value={props.genericComposition} onChange={(e) => props.setGenericComposition(e.target.value)} placeholder="Generic Composition (e.g. Paracetamol 500mg)" className={FIELD_CLS} />
           {!props.isEdit && (
@@ -102,13 +103,6 @@ export function ProductAdvancedFields(props: {
             </div>
           )}
         </div>
-      )}
-
-      {props.sector === "CAFE" && (
-        <label className="flex items-center gap-2 text-slate-700">
-          <input type="checkbox" checked={props.isMenuItem} onChange={(e) => props.setIsMenuItem(e.target.checked)} className="accent-teal-700" />
-          Show on Quick-Tap Cafe / Kitchen POS Grid
-        </label>
       )}
     </div>
   );

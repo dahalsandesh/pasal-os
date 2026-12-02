@@ -3,6 +3,7 @@ package com.pasalos.app.data
 import com.pasalos.app.model.AuthSessionDto
 import com.pasalos.app.model.BarcodeLookupDto
 import com.pasalos.app.model.CheckoutRequestDto
+import com.pasalos.app.model.CustomerCreateRequestDto
 import com.pasalos.app.model.CustomerDto
 import com.pasalos.app.model.CustomerListResponseDto
 import com.pasalos.app.model.DashboardMetricsDto
@@ -141,6 +142,13 @@ class PasalOsApiClient(private val authStore: AuthStore) {
   suspend fun settleCustomerUdharo(customerId: String, amount: Double, method: String = "CASH") {
     val body = json.encodeToString(SettleUdharoRequestDto(amount, method))
     executeRaw("/customers/$customerId/settle-udharo/", "POST", body) { Unit }
+  }
+
+  suspend fun createCustomer(name: String, phone: String): CustomerDto {
+    val body = json.encodeToString(CustomerCreateRequestDto(name.trim(), phone.trim()))
+    return executeRaw("/customers/", "POST", body) {
+      json.decodeFromString<CustomerDto>(it)
+    }
   }
 
   suspend fun getDashboardMetrics(): DashboardMetricsDto {
