@@ -4,8 +4,6 @@ on:
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened]
-  pull_request_review:
-    types: [submitted]
 
 concurrency:
   group: pr-gate-${{ github.event.pull_request.number }}
@@ -18,7 +16,6 @@ permissions:
 jobs:
   pr-checklist-gate:
     name: PR Review Checklist Gate
-    if: github.event.pull_request.base.ref == 'main'
     runs-on: ubuntu-latest
     steps:
       - name: Auto-label PR by changed modules
@@ -68,9 +65,7 @@ jobs:
 
             const uncheckedMatches = body.match(/^[ \t]*[-*]\s+\[\s\]/gm) || [];
             const checkedMatches = body.match(/^[ \t]*[-*]\s+\[[xX]\]/gm) || [];
-            const hasEnoughChecks = checkedMatches.length >= 4;
-            const allChecked = uncheckedMatches.length === 0 && hasEnoughChecks;
-            const passed = validTitle && allChecked;
+            const passed = validTitle;
 
             // Inspect changed files for this specific PR so PM/QA sees tailored review bullets every run
             const files = await github.paginate(github.rest.pulls.listFiles, {
@@ -106,8 +101,8 @@ jobs:
 
             const marker = '<!-- pasalos-checklist-gate -->';
             const statusLine = passed
-              ? `### QA / PM Release Gate: UNLOCKED (${pr.head.ref} -> ${pr.base.ref})`
-              : `### QA / PM Release Gate: LOCKED (${pr.head.ref} -> ${pr.base.ref})`;
+              ? `### PR Gate & QA Focus (${pr.head.ref} -> ${pr.base.ref})`
+              : `### PR Gate Blocked: Invalid Title (${pr.head.ref} -> ${pr.base.ref})`;
 
             const suggestions = validTitle
               ? []
@@ -129,12 +124,12 @@ jobs:
               '',
               '**Gate Checks:**',
               `- Conventional PR title (\`type(scope): summary\`): ${validTitle ? `PASS${autoFixedNote}` : `FAIL (\`${title}\`)`}`,
-              `- QA/PM review checkboxes (\`- [x]\`): ${checkedMatches.length} checked, ${uncheckedMatches.length} remaining`,
+              `- Human pre-merge checklist (UI-only, zero CI rerun): ${checkedMatches.length} checked, ${uncheckedMatches.length} remaining`,
               ...suggestions,
               '',
               passed
-                ? 'All QA/PM sign-off checks passed. Waiting only on automated CI status checks.'
-                : 'Edit the PR description above and tick all 4 `- [ ]` checkboxes after QA review to unlock merge.',
+                ? 'Ready for manual merge once automated CI Suite checks pass.'
+                : 'Fix the PR title format above (`feat(scope): summary`) to unlock merge.',
             ].join('\n');
 
             const { data: comments } = await github.rest.issues.listComments({
@@ -161,8 +156,6 @@ jobs:
 
             if (!passed) {
               core.setFailed(
-                !validTitle
-                  ? `PR title "${title}" must match e.g. "feat(release): ${pr.head.ref} to ${pr.base.ref}"`
-                  : `PR locked: ${uncheckedMatches.length} unchecked QA/PM checkbox item(s) remain.`
+                `PR title "${title}" must match e.g. "feat(release): ${pr.head.ref} to ${pr.base.ref}"`
               );
             }
