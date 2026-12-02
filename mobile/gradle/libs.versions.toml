@@ -11,6 +11,7 @@ mlkitBarcode = "17.3.0"
 androidxDataStore = "1.2.1"
 kotlinxSerializationJson = "1.10.0"
 okhttp = "5.3.2"
+zxing = "3.5.3"
 coroutines = "1.10.2"
 junit = "4.13.2"
 androidxTest = "1.7.0"
@@ -42,6 +43,7 @@ mlkit-barcode-scanning = { module = "com.google.mlkit:barcode-scanning", version
 androidx-datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "androidxDataStore" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerializationJson" }
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
+zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 
 junit = { module = "junit:junit", version.ref = "junit" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }

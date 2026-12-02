@@ -1,6 +1,7 @@
 /**
- * Pure client-side generators for dynamic NepalQR / EMVCo payment payloads
- * (with CRC16-CCITT) and Code-128B barcode module patterns for shelf/item labels.
+ * Real EMVCo / NepalQR TLV parser + dynamic re-encoder (preserving scanned Fonepay/Bank
+ * standee merchant tags 26-51 while injecting dynamic amount tag 54, optional remarks tag 62,
+ * and fresh CRC16-CCITT tag 63) alongside Code-128B barcode module patterns.
  */
 
 function tlv(tag: string, value: string): string {
@@ -8,7 +9,7 @@ function tlv(tag: string, value: string): string {
   return `${tag}${len}${value}`;
 }
 
-function crc16Ccitt(input: string): string {
+export function crc16Ccitt(input: string): string {
   let crc = 0xffff;
   for (let i = 0; i < input.length; i += 1) {
     crc ^= (input.charCodeAt(i) & 0xff) << 8;
@@ -19,18 +20,72 @@ function crc16Ccitt(input: string): string {
   return crc.toString(16).toUpperCase().padStart(4, "0");
 }
 
+function parseEmvTlvTags(raw: string): Array<{ tag: string; value: string }> | null {
+  const tags: Array<{ tag: string; value: string }> = [];
+  let cursor = 0;
+  while (cursor + 4 <= raw.length) {
+    const tag = raw.slice(cursor, cursor + 2);
+    const len = Number.parseInt(raw.slice(cursor + 2, cursor + 4), 10);
+    if (!Number.isFinite(len) || len < 0 || cursor + 4 + len > raw.length) {
+      return null;
+    }
+    const value = raw.slice(cursor + 4, cursor + 4 + len);
+    tags.push({ tag, value });
+    cursor += 4 + len;
+  }
+  return cursor === raw.length && tags.length > 0 ? tags : null;
+}
+
 export function buildDynamicPaymentQrPayload(params: {
   storeName: string;
   merchantCode?: string;
   providerLabel?: string;
+  bankAccountNumber?: string;
+  autoFillRemarks?: boolean;
   amountNpr: number;
   reference: string;
 }): string {
-  const cleanMerchant = (params.merchantCode || "PASALOS-DEMO").trim().slice(0, 40);
-  const cleanName = params.storeName.trim().slice(0, 25) || "PasalOS Store";
+  const rawTemplate = (params.merchantCode || "").trim();
   const amount = Math.max(0.01, params.amountNpr).toFixed(2);
-  const ref = params.reference.replace(/[^A-Za-z0-9\-_]/g, "").slice(0, 24) || "POS";
-  const providerTag = tlv("00", (params.providerLabel || "NPQR").slice(0, 20)) + tlv("01", cleanMerchant);
+  const ref = params.reference.replace(/[^A-Za-z0-9\-_ ]/g, "").trim().slice(0, 24);
+  const includeRemarks = params.autoFillRemarks !== false && ref.length > 0;
+
+  // If the owner pasted or scanned a genuine static/merchant EMVCo NepalQR/Fonepay payload,
+  // re-encode it dynamically while preserving authentic bank/merchant routing tags (26-51).
+  if (rawTemplate.startsWith("000201")) {
+    const parsed = parseEmvTlvTags(rawTemplate);
+    if (parsed) {
+      const rebuilt = parsed
+        .filter((entry) => entry.tag !== "63" && entry.tag !== "54" && entry.tag !== "01")
+        .filter((entry) => !(entry.tag === "62" && !includeRemarks));
+
+      const hasTag = (t: string) => rebuilt.some((entry) => entry.tag === t);
+      const result: Array<{ tag: string; value: string }> = [
+        { tag: "00", value: "01" },
+        { tag: "01", value: "12" },
+        ...rebuilt.filter((entry) => entry.tag !== "00" && entry.tag !== "62"),
+        { tag: "54", value: amount },
+      ];
+      if (!hasTag("53")) result.push({ tag: "53", value: "524" });
+      if (!hasTag("58")) result.push({ tag: "58", value: "NP" });
+
+      if (includeRemarks) {
+        const existing62 = parsed.find((entry) => entry.tag === "62");
+        if (existing62 && !existing62.value.includes(`05${String(ref.length).padStart(2, "0")}`)) {
+          result.push({ tag: "62", value: `${existing62.value}${tlv("05", ref)}` });
+        } else {
+          result.push({ tag: "62", value: tlv("05", ref) });
+        }
+      }
+
+      const body = result.map((entry) => tlv(entry.tag, entry.value)).join("") + "6304";
+      return `${body}${crc16Ccitt(body)}`;
+    }
+  }
+
+  const accountOrId = (params.bankAccountNumber || rawTemplate || "PASALOS-DEMO").trim().slice(0, 40);
+  const cleanName = params.storeName.trim().slice(0, 25) || "PasalOS Store";
+  const providerTag = tlv("00", (params.providerLabel || "NPQR").slice(0, 20)) + tlv("01", accountOrId);
 
   const body =
     tlv("00", "01") +
@@ -42,7 +97,7 @@ export function buildDynamicPaymentQrPayload(params: {
     tlv("58", "NP") +
     tlv("59", cleanName) +
     tlv("60", "KATHMANDU") +
-    tlv("62", tlv("05", ref)) +
+    (includeRemarks ? tlv("62", tlv("05", ref)) : "") +
     "6304";
 
   return `${body}${crc16Ccitt(body)}`;

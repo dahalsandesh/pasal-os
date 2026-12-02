@@ -23,9 +23,11 @@ export interface ProductCreateInput {
   category?: string;
   costPrice: number | string;
   sellingPrice: number | string;
+  wholesalePrice?: number | string | null;
   mrp?: number | string | null;
   baseUnit?: string;
   packSize?: number;
+  variant?: string;
   lowStockThreshold?: number | string;
   totalStock?: number | string;
   isMenuItem?: boolean;
@@ -58,9 +60,11 @@ export function serializeProduct(
     category: product.category,
     ...(role !== "CASHIER" ? { costPrice: product.costPrice.toFixed(2) } : {}),
     sellingPrice: product.sellingPrice.toFixed(2),
+    wholesalePrice: product.wholesalePrice ? product.wholesalePrice.toFixed(2) : null,
     mrp: product.mrp ? product.mrp.toFixed(2) : null,
     baseUnit: product.baseUnit,
     packSize: product.packSize,
+    variant: product.variant,
     lowStockThreshold: product.lowStockThreshold.toFixed(2),
     totalStock: product.totalStock.toFixed(2),
     isMenuItem: product.isMenuItem,
@@ -91,6 +95,7 @@ export async function listStoreProducts(params: {
               { sku: { contains: params.query.trim(), mode: "insensitive" } },
               { barcode: { contains: params.query.trim(), mode: "insensitive" } },
               { genericComposition: { contains: params.query.trim(), mode: "insensitive" } },
+              { variant: { contains: params.query.trim(), mode: "insensitive" } },
             ],
           }
         : {}),
@@ -166,9 +171,11 @@ export async function createStoreProduct(params: {
         category: params.input.category?.trim() ?? "",
         costPrice: cost,
         sellingPrice: toDecimal(params.input.sellingPrice),
+        wholesalePrice: params.input.wholesalePrice != null && params.input.wholesalePrice !== "" ? toDecimal(params.input.wholesalePrice) : null,
         mrp: params.input.mrp != null ? toDecimal(params.input.mrp) : null,
         baseUnit: params.input.baseUnit?.trim() || "pcs",
         packSize: params.input.packSize ?? 1,
+        variant: params.input.variant?.trim() ?? "",
         lowStockThreshold: toDecimal(params.input.lowStockThreshold ?? 5),
         totalStock: stock,
         isMenuItem: params.input.isMenuItem ?? false,

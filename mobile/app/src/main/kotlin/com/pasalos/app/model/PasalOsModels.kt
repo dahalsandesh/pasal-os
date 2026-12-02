@@ -41,6 +41,41 @@ data class StoreSummaryDto(
   val taxDisclaimer: String = "",
   val qrMerchantCode: String = "",
   val qrProviderLabel: String = "Fonepay / NepalQR",
+  val bankName: String = "",
+  val bankAccountName: String = "",
+  val bankAccountNumber: String = "",
+  val qrAutoFillRemarks: Boolean = true,
+  val receiptFooter: String = "",
+)
+
+@Serializable
+data class StoreSettingsPatchDto(
+  val qrProviderLabel: String? = null,
+  val qrMerchantCode: String? = null,
+  val bankName: String? = null,
+  val bankAccountName: String? = null,
+  val bankAccountNumber: String? = null,
+  val qrAutoFillRemarks: Boolean? = null,
+)
+
+@Serializable
+data class StoreSettingsEnvelopeDto(
+  val store: StoreRawDto,
+)
+
+@Serializable
+data class StoreRawDto(
+  val id: String,
+  val name: String,
+  val sector: String,
+  val panNumber: String = "",
+  val vatEnabled: Boolean = false,
+  val qrMerchantCode: String = "",
+  val qrProviderLabel: String = "Fonepay / NepalQR",
+  val bankName: String = "",
+  val bankAccountName: String = "",
+  val bankAccountNumber: String = "",
+  val qrAutoFillRemarks: Boolean = true,
   val receiptFooter: String = "",
 )
 
@@ -71,10 +106,12 @@ data class ProductDto(
   val name: String,
   val category: String = "",
   val sellingPrice: String,
+  val wholesalePrice: String? = null,
   val costPrice: String? = null,
   val mrp: String? = null,
   val baseUnit: String = "pcs",
   val packSize: Int = 1,
+  val variant: String = "",
   val totalStock: String = "0",
   val genericComposition: String = "",
   val nearestExpiryDate: String? = null,
@@ -172,6 +209,7 @@ data class CheckoutRequestDto(
   val items: List<CheckoutLineDto>,
   val paymentMethod: String,
   val customerId: String? = null,
+  val priceTier: String = "RETAIL",
   val source: String = "PASALOS_MOBILE",
 )
 
@@ -208,7 +246,10 @@ data class QuickProductCreateDto(
   val category: String = "General",
   val costPrice: Double = 0.0,
   val sellingPrice: Double,
+  val wholesalePrice: Double? = null,
   val baseUnit: String = "pcs",
+  val packSize: Int = 1,
+  val variant: String = "",
   val totalStock: Double = 0.0,
 )
 
@@ -266,3 +307,32 @@ data class MobileCartItem(
   val product: ProductDto,
   val quantity: Int = 1,
 )
+
+data class MobileCompletedReceipt(
+  val invoiceNumber: Int,
+  val paymentMethod: String,
+  val totalAmount: String,
+  val priceTier: String,
+  val lines: List<MobileCartItem>,
+  val store: StoreSummaryDto,
+)
+
+/**
+ * Resolves the authoritative unit price for either Retail or Wholesale tier, falling back
+ * to Retail when wholesale pricing is unset for a given product.
+ */
+fun ProductDto.unitPriceFor(priceTier: String): Double =
+  (if (priceTier == "WHOLESALE") wholesalePrice?.toDoubleOrNull() else null)
+    ?: sellingPrice.toDoubleOrNull()
+    ?: 0.0
+
+fun MobileCompletedReceipt.formatShareText(): String = buildString {
+  appendLine("*${store.storeName}* (Estimate #${invoiceNumber})")
+  if (priceTier == "WHOLESALE") appendLine("Price Tier: WHOLESALE")
+  lines.forEach { l ->
+    val unit = l.product.unitPriceFor(priceTier)
+    appendLine("- ${l.product.name} x${l.quantity} @ ${"%.0f".format(unit)} = NPR ${"%.0f".format(unit * l.quantity)}")
+  }
+  appendLine("*Total: NPR $totalAmount* ($paymentMethod)")
+  if (store.receiptFooter.isNotBlank()) appendLine(store.receiptFooter)
+}

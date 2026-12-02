@@ -24,6 +24,7 @@ export async function completeCheckout(params: {
   cashierId: string;
   items: CheckoutLineInput[];
   payment: CheckoutPaymentInput;
+  priceTier?: "RETAIL" | "WHOLESALE";
 }) {
   if (params.items.length === 0) {
     throw badRequest("Cart cannot be empty");
@@ -47,6 +48,7 @@ export async function completeCheckout(params: {
           sector: params.sector,
           productId: item.productId,
           quantity: toDecimal(item.quantity),
+          priceTier: params.priceTier,
         }),
       );
     }

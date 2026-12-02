@@ -17,7 +17,9 @@ const RegisterSchema = z.object({
   name: z.string().min(1).max(120),
   phone: z.string().max(30).optional(),
   storeName: z.string().min(1).max(120),
-  sector: z.enum(["PHARMACY", "GROCERY", "LIQUOR", "CAFE", "GENERAL"]).default("GENERAL"),
+  sector: z
+    .enum(["PHARMACY", "GROCERY", "LIQUOR", "CAFE", "CLOTHING", "STATIONERY", "GENERAL"])
+    .default("GENERAL"),
   storePhone: z.string().max(30).optional(),
   storeAddress: z.string().max(200).optional(),
 });

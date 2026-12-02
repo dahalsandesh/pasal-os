@@ -134,9 +134,11 @@ function DisplayContent() {
             <div className="mt-6 flex flex-col items-center rounded-2xl border border-slate-200 bg-slate-50 p-5">
               <QrCodeGraphic
                 value={buildDynamicPaymentQrPayload({
-                  storeName: store.storeName,
+                  storeName: store.bankAccountName || store.storeName,
                   merchantCode: store.qrMerchantCode,
                   providerLabel: store.qrProviderLabel,
+                  bankAccountNumber: store.bankAccountNumber,
+                  autoFillRemarks: store.qrAutoFillRemarks ?? true,
                   amountNpr: total,
                   reference: `COUNTER-${sessionId.slice(-5)}`,
                 })}

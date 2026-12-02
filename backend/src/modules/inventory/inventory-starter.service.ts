@@ -14,8 +14,10 @@ interface StarterSeedItem {
   manufacturer: string;
   costPrice: number;
   sellingPrice: number;
+  wholesalePrice?: number;
   baseUnit: string;
   packSize: number;
+  variant?: string;
   totalStock: number;
   isMenuItem?: boolean;
   genericComposition?: string;
@@ -55,6 +57,22 @@ const LIQUOR_STARTER: StarterSeedItem[] = [
   { sku: "LIQ-003", barcode: null, name: "Ice Cube Pack / Soda Mixer 500ml", category: "Mixers", manufacturer: "Local", costPrice: 22, sellingPrice: 45, baseUnit: "pack", packSize: 1, totalStock: 40 },
 ];
 
+const CLOTHING_STARTER: StarterSeedItem[] = [
+  { sku: "CLO-001", barcode: null, name: "Cotton Round-Neck T-Shirt", category: "Tops", manufacturer: "KTM Garment", variant: "Size M-XL Set • Black/White", costPrice: 240, sellingPrice: 420, wholesalePrice: 295, baseUnit: "pcs", packSize: 6, totalStock: 60 },
+  { sku: "CLO-002", barcode: null, name: "Stretch Denim Jeans Lot", category: "Denim", manufacturer: "Bishal Bazar Wholesale", variant: "Waist 28-34 Assorted", costPrice: 780, sellingPrice: 1350, wholesalePrice: 950, baseUnit: "pcs", packSize: 6, totalStock: 42 },
+  { sku: "CLO-003", barcode: null, name: "Ladies Cotton Kurtha Surwal Set", category: "Ethnic", manufacturer: "New Road Textile", variant: "M/L/XL Floral", costPrice: 950, sellingPrice: 1650, wholesalePrice: 1180, baseUnit: "set", packSize: 4, totalStock: 32 },
+  { sku: "CLO-004", barcode: null, name: "Fleece Winter Hoodie Heavy", category: "Outerwear", manufacturer: "Pokhara Knitwear", variant: "L/XL • Charcoal", costPrice: 680, sellingPrice: 1200, wholesalePrice: 840, baseUnit: "pcs", packSize: 12, totalStock: 48 },
+  { sku: "CLO-005", barcode: null, name: "School Uniform White Shirt", category: "Uniforms", manufacturer: "Standard Apparel", variant: "Size 26-38", costPrice: 290, sellingPrice: 480, wholesalePrice: 350, baseUnit: "pcs", packSize: 10, totalStock: 80 },
+];
+
+const STATIONERY_STARTER: StarterSeedItem[] = [
+  { sku: "STN-001", barcode: "8901180110011", name: "Blue Gel Ball Pen (Box of 12)", category: "Pens", manufacturer: "Cello / Flair", variant: "0.7mm Blue", costPrice: 8, sellingPrice: 15, wholesalePrice: 10, baseUnit: "pcs", packSize: 12, totalStock: 120 },
+  { sku: "STN-002", barcode: null, name: "A4 Ruled Copy Register 200 Pages", category: "Notebooks", manufacturer: "Janak Stationery", variant: "Soft Cover A4", costPrice: 65, sellingPrice: 100, wholesalePrice: 78, baseUnit: "pcs", packSize: 10, totalStock: 90 },
+  { sku: "STN-003", barcode: "8904002015010", name: "A4 Photostat Paper Ream (500 Sheets)", category: "Paper", manufacturer: "Double A / JK", variant: "75 GSM", costPrice: 540, sellingPrice: 680, wholesalePrice: 595, baseUnit: "ream", packSize: 5, totalStock: 35 },
+  { sku: "STN-004", barcode: null, name: "Geometry Box Mathematical Set", category: "School", manufacturer: "Natraj / Classmate", variant: "Metal Case", costPrice: 110, sellingPrice: 175, wholesalePrice: 135, baseUnit: "box", packSize: 10, totalStock: 40 },
+  { sku: "STN-005", barcode: null, name: "Whiteboard Marker Refillable", category: "Markers", manufacturer: "Camlin", variant: "Black / Red / Blue", costPrice: 28, sellingPrice: 50, wholesalePrice: 36, baseUnit: "pcs", packSize: 10, totalStock: 60 },
+];
+
 function getStarterItems(sector: StoreSector): StarterSeedItem[] {
   switch (sector) {
     case "PHARMACY":
@@ -63,6 +81,10 @@ function getStarterItems(sector: StoreSector): StarterSeedItem[] {
       return CAFE_STARTER;
     case "LIQUOR":
       return LIQUOR_STARTER;
+    case "CLOTHING":
+      return CLOTHING_STARTER;
+    case "STATIONERY":
+      return STATIONERY_STARTER;
     case "GROCERY":
     case "GENERAL":
     default:
@@ -107,8 +129,10 @@ export async function seedStarterCatalogForStore(params: {
           genericComposition: item.genericComposition ?? "",
           costPrice: toDecimal(item.costPrice),
           sellingPrice: toDecimal(item.sellingPrice),
+          wholesalePrice: item.wholesalePrice != null ? toDecimal(item.wholesalePrice) : null,
           baseUnit: item.baseUnit,
           packSize: item.packSize,
+          variant: item.variant ?? "",
           totalStock: toDecimal(item.totalStock),
           isMenuItem: Boolean(item.isMenuItem),
         },

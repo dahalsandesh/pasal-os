@@ -22,10 +22,12 @@ export interface BarcodeLookupResult {
     name: string;
     category: string;
     sellingPrice: string;
+    wholesalePrice: string | null;
     costPrice?: string;
     mrp: string | null;
     baseUnit: string;
     packSize: number;
+    variant: string;
     totalStock: string;
     lowStockThreshold: string;
     genericComposition: string;
@@ -85,10 +87,12 @@ export async function lookupStoreBarcode(params: {
         name: product.name,
         category: product.category,
         sellingPrice: product.sellingPrice.toFixed(2),
+        wholesalePrice: product.wholesalePrice ? product.wholesalePrice.toFixed(2) : null,
         ...(params.role !== "CASHIER" ? { costPrice: product.costPrice.toFixed(2) } : {}),
         mrp: product.mrp ? product.mrp.toFixed(2) : null,
         baseUnit: product.baseUnit,
         packSize: product.packSize,
+        variant: product.variant,
         totalStock: product.totalStock.toFixed(2),
         lowStockThreshold: product.lowStockThreshold.toFixed(2),
         genericComposition: product.genericComposition,

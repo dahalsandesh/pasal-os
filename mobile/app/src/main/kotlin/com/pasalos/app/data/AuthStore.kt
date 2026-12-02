@@ -1,6 +1,7 @@
 package com.pasalos.app.data
 
 import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -58,6 +59,10 @@ class AuthStore(private val context: Context) {
     } ?: MobileAppProfile.ALL_IN_ONE
   }
 
+  val autoShowReceiptFlow: Flow<Boolean> = context.pasalDataStore.data.map { prefs ->
+    prefs[KEY_AUTO_SHOW_RECEIPT] ?: true
+  }
+
   suspend fun getServerUrl(): String = serverBaseUrlFlow.first()
 
   suspend fun getAccessToken(): String? = context.pasalDataStore.data.first()[KEY_ACCESS_TOKEN]
@@ -97,6 +102,10 @@ class AuthStore(private val context: Context) {
     context.pasalDataStore.edit { it[KEY_APP_PROFILE] = profile.name }
   }
 
+  suspend fun setAutoShowReceipt(enabled: Boolean) {
+    context.pasalDataStore.edit { it[KEY_AUTO_SHOW_RECEIPT] = enabled }
+  }
+
   suspend fun clearSession() {
     context.pasalDataStore.edit { prefs ->
       prefs.remove(KEY_ACCESS_TOKEN)
@@ -118,5 +127,6 @@ class AuthStore(private val context: Context) {
     private val KEY_ACTIVE_STORE_ID = stringPreferencesKey("active_store_id")
     private val KEY_WORKFLOW = stringPreferencesKey("workflow_mode")
     private val KEY_APP_PROFILE = stringPreferencesKey("app_profile")
+    private val KEY_AUTO_SHOW_RECEIPT = booleanPreferencesKey("auto_show_receipt")
   }
 }

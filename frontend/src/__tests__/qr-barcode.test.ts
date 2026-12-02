@@ -30,4 +30,22 @@ describe("Dynamic Payment QR & Code-128 Barcode Generators", () => {
     expect(neKeys).toEqual(enKeys);
     expect(DICTIONARY.ne.udharo).toBe("उधारो");
   });
+
+  it("re-encodes scanned static EMVCo Fonepay QR templates dynamically while honoring blank remarks toggle", () => {
+    const staticSample =
+      "00020101021126300014com.fonepay.np0108123456785204599953035245802NP5912NEW ROAD TEA6009KATHMANDU6304ABCD";
+    const dynamicWithBlankRemarks = buildDynamicPaymentQrPayload({
+      storeName: "New Road Tea",
+      merchantCode: staticSample,
+      autoFillRemarks: false,
+      amountNpr: 1500,
+      reference: "BILL-55",
+    });
+
+    expect(dynamicWithBlankRemarks).toContain("010212");
+    expect(dynamicWithBlankRemarks).toContain("26300014com.fonepay.np010812345678");
+    expect(dynamicWithBlankRemarks).toContain("54071500.00");
+    expect(dynamicWithBlankRemarks).not.toContain("BILL-55");
+    expect(dynamicWithBlankRemarks).toMatch(/6304[0-9A-F]{4}$/);
+  });
 });

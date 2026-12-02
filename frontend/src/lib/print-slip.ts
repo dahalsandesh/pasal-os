@@ -5,9 +5,12 @@ export interface CartLineDraft {
   productId: string;
   name: string;
   sellingPrice: number;
+  wholesalePrice?: number | null;
+  retailPrice?: number;
   quantity: number;
   baseUnit: string;
   packSize?: number;
+  variant?: string;
 }
 
 export interface CartTotals {
@@ -45,5 +48,36 @@ export function calculateCartTotals(lines: CartLineDraft[], discountNpr: number)
     subtotalDisplay: formatNprFromPaisa(subtotalPaisa),
     discountDisplay: formatNprFromPaisa(discountPaisa),
     totalDisplay: formatNprFromPaisa(totalPaisa),
+  };
+}
+
+export function switchCartPriceTier(
+  lines: CartLineDraft[],
+  tier: "RETAIL" | "WHOLESALE",
+): CartLineDraft[] {
+  return lines.map((l) => ({
+    ...l,
+    sellingPrice:
+      tier === "WHOLESALE" && l.wholesalePrice != null
+        ? l.wholesalePrice
+        : (l.retailPrice ?? l.sellingPrice),
+  }));
+}
+
+export function buildLiveCartSnapshot(lines: CartLineDraft[], lastInvoiceNumber: number | null) {
+  const totals = calculateCartTotals(lines, 0);
+  return {
+    items: lines.map((c) => ({
+      productId: c.productId,
+      name: c.name,
+      quantity: c.quantity,
+      sellingPrice: c.sellingPrice,
+      baseUnit: c.baseUnit,
+    })),
+    discount: 0,
+    subtotal: Number(totals.subtotalDisplay),
+    total: Number(totals.totalDisplay),
+    paymentMethod: "CASH",
+    lastInvoiceNumber,
   };
 }

@@ -9,12 +9,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { DynamicQrModal } from "@/components/pos/DynamicQrModal";
 import { useLocale } from "@/lib/i18n";
 import { calculateCartTotals, type CartLineDraft } from "@/lib/print-slip";
-import type { CustomerItem, PaymentMethod, StoreSummary } from "@/lib/types";
+import type { CustomerItem, PaymentMethod, PriceTier, StoreSummary } from "@/lib/types";
 
 export function PosCartPanel({
   store,
   lines,
   customers,
+  priceTier = "RETAIL",
+  onChangePriceTier,
   remoteTrigger,
   onChangeQty,
   onClear,
@@ -23,6 +25,8 @@ export function PosCartPanel({
   store: StoreSummary | null;
   lines: CartLineDraft[];
   customers: CustomerItem[];
+  priceTier?: PriceTier;
+  onChangePriceTier?: (tier: PriceTier) => void;
   remoteTrigger?: { id: number; action: "SHOW_QR" | "CHECKOUT"; paymentMethod?: "CASH" | "QR_DIGITAL" } | null;
   onChangeQty: (productId: string, delta: number) => void;
   onClear: () => void;
@@ -98,7 +102,25 @@ export function PosCartPanel({
   return (
     <div className="flex flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
       <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-3">
-        <h2 className="text-sm font-bold text-slate-900">Active Bill ({lines.length} items)</h2>
+        <div className="flex items-center gap-2">
+          <h2 className="text-sm font-bold text-slate-900">Active Bill ({lines.length})</h2>
+          {onChangePriceTier && (
+            <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[10px] font-semibold">
+              {(["RETAIL", "WHOLESALE"] as const).map((tier) => (
+                <button
+                  key={tier}
+                  type="button"
+                  onClick={() => onChangePriceTier(tier)}
+                  className={`rounded-md px-2 py-0.5 transition ${
+                    priceTier === tier ? "bg-teal-700 text-white" : "text-slate-600"
+                  }`}
+                >
+                  {tier === "RETAIL" ? "Retail" : "Wholesale"}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
         {lines.length > 0 && (
           <button
             type="button"
@@ -169,27 +191,14 @@ export function PosCartPanel({
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="mb-1 block text-[11px] font-medium text-slate-600">{t("discount")}</label>
-            <input
-              type="number"
-              min="0"
-              step="1"
-              value={discount}
-              onChange={(e) => setDiscount(e.target.value)}
-              className="h-9 w-full rounded-lg border border-slate-300 px-2.5 font-mono text-slate-900 focus:border-teal-600 focus:outline-none"
-            />
+            <input type="number" min="0" step="1" value={discount} onChange={(e) => setDiscount(e.target.value)} className="h-9 w-full rounded-lg border border-slate-300 px-2.5 font-mono text-slate-900 focus:border-teal-600 focus:outline-none" />
           </div>
           <div>
             <label className="mb-1 block text-[11px] font-medium text-slate-600">{t("customer")}</label>
-            <select
-              value={customerId}
-              onChange={(e) => setCustomerId(e.target.value)}
-              className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-slate-900 focus:border-teal-600 focus:outline-none"
-            >
+            <select value={customerId} onChange={(e) => setCustomerId(e.target.value)} className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-slate-900 focus:border-teal-600 focus:outline-none">
               <option value="">Walk-in Customer</option>
               {customers.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name} ({c.phone})
-                </option>
+                <option key={c.id} value={c.id}>{c.name} ({c.phone})</option>
               ))}
             </select>
           </div>
@@ -202,43 +211,19 @@ export function PosCartPanel({
               type="button"
               onClick={() => setPaymentMethod(method)}
               className={`h-9 rounded-lg text-[11px] font-semibold transition ${
-                paymentMethod === method
-                  ? "bg-teal-700 text-white"
-                  : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                paymentMethod === method ? "bg-teal-700 text-white" : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
               }`}
             >
-              {method === "CASH"
-                ? t("cash")
-                : method === "QR_DIGITAL"
-                  ? "Fonepay/QR"
-                  : method === "CREDIT_UDHARO"
-                    ? t("udharo")
-                    : method}
+              {method === "CASH" ? t("cash") : method === "QR_DIGITAL" ? "Fonepay/QR" : method === "CREDIT_UDHARO" ? t("udharo") : method}
             </button>
           ))}
         </div>
 
         {paymentMethod === "SPLIT" && (
           <div className="grid grid-cols-3 gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2.5">
-            <input
-              type="number"
-              min="0"
-              value={splitCash}
-              onChange={(e) => setSplitCash(e.target.value)}
-              placeholder="Cash"
-              className="h-8 rounded-md border border-slate-300 bg-white px-2 text-slate-900"
-            />
-            <input
-              type="number"
-              min="0"
-              value={splitDigital}
-              onChange={(e) => setSplitDigital(e.target.value)}
-              placeholder="QR"
-              className="h-8 rounded-md border border-slate-300 bg-white px-2 text-slate-900"
-            />
-            <div className="flex items-center justify-end font-mono font-semibold text-amber-700">
-              Due: {splitRemaining.toFixed(0)}
-            </div>
+            <input type="number" min="0" value={splitCash} onChange={(e) => setSplitCash(e.target.value)} placeholder="Cash" className="h-8 rounded-md border border-slate-300 bg-white px-2 text-slate-900" />
+            <input type="number" min="0" value={splitDigital} onChange={(e) => setSplitDigital(e.target.value)} placeholder="QR" className="h-8 rounded-md border border-slate-300 bg-white px-2 text-slate-900" />
+            <div className="flex items-center justify-end font-mono font-semibold text-amber-700">Due: {splitRemaining.toFixed(0)}</div>
           </div>
         )}
 
@@ -248,12 +233,7 @@ export function PosCartPanel({
         </div>
 
         {hasQrAmount && store && lines.length > 0 && (
-          <button
-            type="button"
-            disabled={qrDueAmount <= 0}
-            onClick={() => setShowQrModal(true)}
-            className="flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-teal-300 bg-teal-50 text-xs font-semibold text-teal-800 hover:bg-teal-100 disabled:opacity-50"
-          >
+          <button type="button" disabled={qrDueAmount <= 0} onClick={() => setShowQrModal(true)} className="flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-teal-300 bg-teal-50 text-xs font-semibold text-teal-800 hover:bg-teal-100 disabled:opacity-50">
             <QrCode className="h-4 w-4" />
             Show Dynamic Payment QR (NPR {qrDueAmount.toFixed(2)})
           </button>
@@ -281,14 +261,7 @@ export function PosCartPanel({
       </div>
 
       {showQrModal && store && qrDueAmount > 0 && (
-        <DynamicQrModal
-          store={store}
-          amountNpr={qrDueAmount}
-          reference={`BILL-${Date.now().toString().slice(-6)}`}
-          busy={submitting}
-          onConfirmPaid={() => void handleComplete()}
-          onClose={() => setShowQrModal(false)}
-        />
+        <DynamicQrModal store={store} amountNpr={qrDueAmount} reference={`BILL-${Date.now().toString().slice(-6)}`} busy={submitting} onConfirmPaid={() => void handleComplete()} onClose={() => setShowQrModal(false)} />
       )}
     </div>
   );

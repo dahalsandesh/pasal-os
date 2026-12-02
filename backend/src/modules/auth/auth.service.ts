@@ -25,6 +25,10 @@ export interface AuthTokenBundle {
     taxDisclaimer: string;
     qrMerchantCode: string;
     qrProviderLabel: string;
+    bankName: string;
+    bankAccountName: string;
+    bankAccountNumber: string;
+    qrAutoFillRemarks: boolean;
     receiptFooter: string;
   }>;
 }
@@ -170,6 +174,10 @@ export async function issueTokenBundle(
       taxDisclaimer: m.store.taxDisclaimer,
       qrMerchantCode: m.store.qrMerchantCode,
       qrProviderLabel: m.store.qrProviderLabel,
+      bankName: m.store.bankName,
+      bankAccountName: m.store.bankAccountName,
+      bankAccountNumber: m.store.bankAccountNumber,
+      qrAutoFillRemarks: m.store.qrAutoFillRemarks,
       receiptFooter: m.store.receiptFooter,
     })),
   };
