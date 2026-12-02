@@ -5,7 +5,12 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { prisma } from "../../lib/prisma.js";
 import { authenticate } from "../../middleware/auth.js";
-import { requireStoreRole } from "../../middleware/tenant-rbac.js";
+import {
+  AUDIT_FINANCE_ROLES,
+  OPS_ADMIN_ROLES,
+  SALES_CASHIER_ROLES,
+  requireStoreRole,
+} from "../../middleware/tenant-rbac.js";
 import { completeCheckout } from "./sales.service.js";
 import { returnSaleItems } from "./return.service.js";
 import { closeCafeTab, openOrAppendCafeTab } from "./tabs.service.js";
@@ -55,13 +60,13 @@ const CloseTabSchema = z.object({
 export async function salesRoutes(server: FastifyInstance): Promise<void> {
   server.get(
     "/sales/",
-    { preHandler: [authenticate, requireStoreRole(["OWNER", "CASHIER"])] },
+    { preHandler: [authenticate, requireStoreRole(AUDIT_FINANCE_ROLES)] },
     async (request) => {
       const sales = await prisma.sale.findMany({
         where: { storeId: request.tenant!.storeId },
         include: { items: true, customer: { select: { id: true, name: true } } },
         orderBy: { createdAt: "desc" },
-        take: 60,
+        take: 100,
       });
       return { sales };
     },
@@ -69,7 +74,7 @@ export async function salesRoutes(server: FastifyInstance): Promise<void> {
 
   server.post(
     "/sales/checkout/",
-    { preHandler: [authenticate, requireStoreRole(["OWNER", "CASHIER"])] },
+    { preHandler: [authenticate, requireStoreRole(SALES_CASHIER_ROLES)] },
     async (request, reply) => {
       const body = CheckoutSchema.parse(request.body);
       const { storeId, sector, userId } = request.tenant!;
@@ -86,7 +91,7 @@ export async function salesRoutes(server: FastifyInstance): Promise<void> {
 
   server.get(
     "/sales/tabs/",
-    { preHandler: [authenticate, requireStoreRole(["OWNER", "CASHIER"])] },
+    { preHandler: [authenticate, requireStoreRole(SALES_CASHIER_ROLES)] },
     async (request) => {
       const tabs = await prisma.sale.findMany({
         where: { storeId: request.tenant!.storeId, status: "OPEN_TAB" },
@@ -99,7 +104,7 @@ export async function salesRoutes(server: FastifyInstance): Promise<void> {
 
   server.post(
     "/sales/tabs/",
-    { preHandler: [authenticate, requireStoreRole(["OWNER", "CASHIER"])] },
+    { preHandler: [authenticate, requireStoreRole(SALES_CASHIER_ROLES)] },
     async (request, reply) => {
       const body = OpenTabSchema.parse(request.body);
       const tab = await openOrAppendCafeTab({
@@ -115,7 +120,7 @@ export async function salesRoutes(server: FastifyInstance): Promise<void> {
 
   server.post(
     "/sales/tabs/:id/close/",
-    { preHandler: [authenticate, requireStoreRole(["OWNER", "CASHIER"])] },
+    { preHandler: [authenticate, requireStoreRole(SALES_CASHIER_ROLES)] },
     async (request) => {
       const { id } = request.params as { id: string };
       const body = CloseTabSchema.parse(request.body);
@@ -126,7 +131,7 @@ export async function salesRoutes(server: FastifyInstance): Promise<void> {
 
   server.post(
     "/sales/:id/void/",
-    { preHandler: [authenticate, requireStoreRole(["OWNER"])] },
+    { preHandler: [authenticate, requireStoreRole(OPS_ADMIN_ROLES)] },
     async (request) => {
       const { id } = request.params as { id: string };
       const body = z.object({ reason: z.string().max(200).optional() }).parse(request.body ?? {});
@@ -141,7 +146,7 @@ export async function salesRoutes(server: FastifyInstance): Promise<void> {
 
   server.post(
     "/sales/:id/return-items/",
-    { preHandler: [authenticate, requireStoreRole(["OWNER"])] },
+    { preHandler: [authenticate, requireStoreRole(OPS_ADMIN_ROLES)] },
     async (request) => {
       const { id } = request.params as { id: string };
       const body = z

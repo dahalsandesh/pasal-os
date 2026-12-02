@@ -211,7 +211,7 @@ export async function getDashboardMetrics(params: {
     todayDigital: todayDigital.toFixed(2),
     todayCredit: todayCredit.toFixed(2),
     todayExpenses: expensesSum.toFixed(2),
-    ...(params.role === "OWNER"
+    ...(params.role === "OWNER" || params.role === "MANAGER" || params.role === "ACCOUNTANT"
       ? {
           todayGrossProfit: grossProfit.toFixed(2),
           todayNetProfit: netProfit.toFixed(2),

@@ -7,6 +7,7 @@ import jwt from "@fastify/jwt";
 import rateLimit from "@fastify/rate-limit";
 import swagger from "@fastify/swagger";
 import swaggerUi from "@fastify/swagger-ui";
+import websocket from "@fastify/websocket";
 import Fastify, { type FastifyInstance } from "fastify";
 import { ZodError } from "zod";
 import { getEnv } from "./config/env.js";
@@ -32,6 +33,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
 
   await app.register(jwt, { secret: env.JWT_ACCESS_SECRET });
+  await app.register(websocket);
 
   await app.register(rateLimit, {
     max: env.NODE_ENV === "test" ? 2000 : 300,

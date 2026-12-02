@@ -17,10 +17,12 @@ import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.FlashOn
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,15 +33,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.pasalos.app.model.MobileAppProfile
 import com.pasalos.app.model.MobileWorkflowMode
 import com.pasalos.app.ui.components.CameraScannerViewport
+import com.pasalos.app.ui.components.CatalogPickerDialog
 import com.pasalos.app.ui.components.CheckoutBottomPanel
+import com.pasalos.app.ui.components.KhataAndTodayPanel
+import com.pasalos.app.ui.components.ReceiptShareDialog
 import com.pasalos.app.ui.components.ReticleOverlay
 import com.pasalos.app.ui.components.StockInModalDialog
 import com.pasalos.app.ui.components.WebBridgeBottomPanel
 import com.pasalos.app.ui.theme.AmberPulse
 import com.pasalos.app.ui.theme.BorderSlate
 import com.pasalos.app.ui.theme.BrandTeal
+import com.pasalos.app.ui.theme.BrandTealSoft
 import com.pasalos.app.ui.theme.CardSurface
 import com.pasalos.app.ui.theme.CrimsonAlert
 import com.pasalos.app.ui.theme.MutedSurface
@@ -52,17 +59,19 @@ import com.pasalos.app.viewmodel.MainViewModel
 import com.pasalos.app.viewmodel.PasalOsUiState
 
 /**
- * Primary authenticated PasalOS optical HUD combining the CameraX LumaScan viewfinder
- * with workflow switching (Checkout / Stock-In / Stream to Web POS).
+ * Primary authenticated PasalOS mobile HUD supporting dual profiles:
+ * Phone POS (standalone Billing + Catalog + Stock-In + Khata) and Fast Web Scan Mode (desktop bridge).
  */
 @Composable
 fun ScannerWorkspaceScreen(
   state: PasalOsUiState,
   viewModel: MainViewModel,
 ) {
-  val isModalOpen = state.pendingStockInLookup != null
+  val isModalOpen = state.pendingStockInLookup != null || state.showCatalogSheet || state.lastSaleShareText != null
   val storeName = state.activeStore?.storeName ?: "PasalOS"
   val isPharmacy = state.activeStore?.sector == "PHARMACY"
+  val isFastWebMode = state.appProfile == MobileAppProfile.FAST_WEB_SCAN
+  val visibleTabs = if (isFastWebMode) listOf(MobileWorkflowMode.WEB_BRIDGE) else MobileWorkflowMode.entries
 
   Column(
     modifier = Modifier
@@ -89,16 +98,34 @@ fun ScannerWorkspaceScreen(
               fontSize = 11.sp,
             )
           }
-          Row(verticalAlignment = Alignment.CenterVertically) {
+          Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Surface(
+              onClick = {
+                viewModel.setAppProfile(
+                  if (isFastWebMode) MobileAppProfile.ALL_IN_ONE else MobileAppProfile.FAST_WEB_SCAN,
+                )
+              },
+              color = if (isFastWebMode) BrandTealSoft else MutedSurface,
+              shape = RoundedCornerShape(8.dp),
+              border = BorderStroke(1.dp, if (isFastWebMode) BrandTeal else BorderSlate),
+            ) {
+              Text(
+                if (isFastWebMode) "Desktop Scan" else "Phone POS",
+                color = if (isFastWebMode) BrandTeal else TextPrimary,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+              )
+            }
             Surface(
               onClick = viewModel::cycleFlashMode,
               color = MutedSurface,
               shape = RoundedCornerShape(8.dp),
               border = BorderStroke(1.dp, BorderSlate),
             ) {
-              Row(modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+              Row(modifier = Modifier.padding(horizontal = 7.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.FlashOn, null, tint = if (state.telemetry.autoTorchActive) AmberPulse else TextSecondary)
-                Text(state.flashMode.label, color = TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                Text(state.flashMode.label, color = TextPrimary, fontSize = 10.sp, fontWeight = FontWeight.Medium)
               }
             }
             IconButton(onClick = viewModel::toggleHoldMode) {
@@ -114,23 +141,26 @@ fun ScannerWorkspaceScreen(
           }
         }
 
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-          MobileWorkflowMode.entries.forEach { mode ->
-            val selected = state.workflowMode == mode
-            Surface(
-              onClick = { viewModel.setWorkflowMode(mode) },
-              modifier = Modifier.weight(1f),
-              color = if (selected) BrandTeal else MutedSurface,
-              shape = RoundedCornerShape(10.dp),
-              border = BorderStroke(1.dp, if (selected) BrandTeal else BorderSlate),
-            ) {
-              Box(modifier = Modifier.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-                Text(
-                  mode.label,
-                  color = if (selected) Color.White else TextSecondary,
-                  fontSize = 12.sp,
-                  fontWeight = FontWeight.SemiBold,
-                )
+        if (visibleTabs.size > 1) {
+          Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            visibleTabs.forEach { mode ->
+              val selected = state.workflowMode == mode
+              Surface(
+                onClick = { viewModel.setWorkflowMode(mode) },
+                modifier = Modifier.weight(1f),
+                color = if (selected) BrandTeal else MutedSurface,
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, if (selected) BrandTeal else BorderSlate),
+              ) {
+                Box(modifier = Modifier.padding(vertical = 7.dp), contentAlignment = Alignment.Center) {
+                  Text(
+                    mode.label,
+                    color = if (selected) Color.White else TextSecondary,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                  )
+                }
               }
             }
           }
@@ -138,100 +168,146 @@ fun ScannerWorkspaceScreen(
       }
     }
 
-    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-      CameraScannerViewport(
-        desiredZoomRatio = state.desiredZoomRatio,
-        manualZoomNonce = state.manualZoomNonce,
-        cameraPowerProfile = state.powerProfile,
-        flashMode = state.flashMode,
-        contrastMode = state.contrastMode,
-        capabilities = state.capabilities,
-        barcodeFormatMode = state.formatMode,
-        isHoldLocked = state.isHoldLocked,
-        isAnalysisPaused = state.isHoldLocked || isModalOpen || state.isCameraStandby,
-        isCameraUnbound = state.isCameraStandby,
-        focusTriggerNonce = state.focusTriggerNonce,
-        resetItemNonce = state.resetItemNonce,
-        desiredEvIndex = state.capabilities.activeEvIndex,
-        onManualZoomChanged = viewModel::onManualZoom,
-        onAutoZoomRequested = viewModel::onAutoZoom,
-        onCapabilitiesResolved = viewModel::onCapabilitiesUpdated,
-        onBarcodeDetected = viewModel::onBarcodeDetected,
-        onFrameBarcodesObserved = viewModel::onFrameBarcodesObserved,
-        onTelemetryUpdated = viewModel::onTelemetryUpdated,
-        onAdaptiveEvChanged = viewModel::onAdaptiveEvUpdated,
-        onScanQualityHint = viewModel::onQualityHintChanged,
-        onTapFocus = { pos: Offset -> viewModel.onTapFocus(pos.x, pos.y) },
-        onTapWhileHold = viewModel::wakeCamera,
-      )
-
-      ReticleOverlay(
-        formatMode = state.formatMode,
-        isHoldLocked = state.isHoldLocked,
-        scanPulseTimestampMs = state.scanPulseTimestampMs,
-        focusRing = state.focusRing,
-      )
-
-      if (state.isCameraStandby) {
-        Box(
-          modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.65f)),
-          contentAlignment = Alignment.Center,
-        ) {
-          Button(
-            onClick = viewModel::wakeCamera,
-            colors = ButtonDefaults.buttonColors(containerColor = BrandTeal, contentColor = Color.White),
-          ) { Text("Camera Standby — Tap to Scan", fontWeight = FontWeight.SemiBold) }
-        }
-      }
-
-      Column(
-        modifier = Modifier.align(Alignment.TopCenter).padding(top = 12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-      ) {
-        state.scanQualityHint?.let { hint ->
-          Surface(color = OverlayDark, shape = RoundedCornerShape(10.dp)) {
-            Text(hint, color = Color(0xFFFCD34D), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
-          }
-        }
-        state.errorBanner?.let { err ->
-          Surface(color = CrimsonAlert, shape = RoundedCornerShape(10.dp)) {
-            Text(err, color = Color.White, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
-          }
-        }
-        state.statusBanner?.let { msg ->
-          Surface(color = OverlayDark, shape = RoundedCornerShape(10.dp)) {
-            Text(msg, color = ScanEmerald, fontSize = 11.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
-          }
-        }
-      }
-    }
-
-    when (state.workflowMode) {
-      MobileWorkflowMode.CHECKOUT -> CheckoutBottomPanel(
-        cart = state.cart,
-        onChangeQty = viewModel::changeCartQty,
-        onCheckout = { method -> viewModel.completeMobileCheckout(method, null) },
-      )
-      MobileWorkflowMode.WEB_BRIDGE -> WebBridgeBottomPanel(
-        sessions = state.sessions,
-        selectedSessionId = state.selectedSessionId,
-        lastScanned = state.lastScannedText,
-        onSelectSession = viewModel::selectWebSession,
-      )
-      MobileWorkflowMode.STOCK_IN -> Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = CardSurface,
-        border = BorderStroke(1.dp, BorderSlate),
-      ) {
-        Text(
-          text = state.lastScannedText?.let { "Stock-In Ready • Last: $it" } ?: "Aim camera at product barcode to log Stock-In",
-          color = TextPrimary,
-          fontSize = 13.sp,
-          modifier = Modifier.padding(16.dp),
+    if (state.workflowMode == MobileWorkflowMode.KHATA) {
+      Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+        KhataAndTodayPanel(
+          metrics = state.metrics,
+          customers = state.customers,
+          busy = state.actionBusy,
+          onCollectUdharo = viewModel::collectCustomerUdharo,
         )
       }
+    } else {
+      Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+        CameraScannerViewport(
+          desiredZoomRatio = state.desiredZoomRatio,
+          manualZoomNonce = state.manualZoomNonce,
+          cameraPowerProfile = state.powerProfile,
+          flashMode = state.flashMode,
+          contrastMode = state.contrastMode,
+          capabilities = state.capabilities,
+          barcodeFormatMode = state.formatMode,
+          isHoldLocked = state.isHoldLocked,
+          isAnalysisPaused = state.isHoldLocked || isModalOpen || state.isCameraStandby,
+          isCameraUnbound = state.isCameraStandby,
+          focusTriggerNonce = state.focusTriggerNonce,
+          resetItemNonce = state.resetItemNonce,
+          desiredEvIndex = state.capabilities.activeEvIndex,
+          onManualZoomChanged = viewModel::onManualZoom,
+          onAutoZoomRequested = viewModel::onAutoZoom,
+          onCapabilitiesResolved = viewModel::onCapabilitiesUpdated,
+          onBarcodeDetected = viewModel::onBarcodeDetected,
+          onFrameBarcodesObserved = viewModel::onFrameBarcodesObserved,
+          onTelemetryUpdated = viewModel::onTelemetryUpdated,
+          onAdaptiveEvChanged = viewModel::onAdaptiveEvUpdated,
+          onScanQualityHint = viewModel::onQualityHintChanged,
+          onTapFocus = { pos: Offset -> viewModel.onTapFocus(pos.x, pos.y) },
+          onTapWhileHold = viewModel::wakeCamera,
+        )
+
+        ReticleOverlay(
+          formatMode = state.formatMode,
+          isHoldLocked = state.isHoldLocked,
+          scanPulseTimestampMs = state.scanPulseTimestampMs,
+          focusRing = state.focusRing,
+        )
+
+        if (state.isCameraStandby) {
+          Box(
+            modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.65f)),
+            contentAlignment = Alignment.Center,
+          ) {
+            Button(
+              onClick = viewModel::wakeCamera,
+              colors = ButtonDefaults.buttonColors(containerColor = BrandTeal, contentColor = Color.White),
+            ) { Text("Camera Standby — Tap to Scan", fontWeight = FontWeight.SemiBold) }
+          }
+        }
+
+        Column(
+          modifier = Modifier.align(Alignment.TopCenter).padding(top = 12.dp),
+          horizontalAlignment = Alignment.CenterHorizontally,
+          verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+          state.scanQualityHint?.let { hint ->
+            Surface(color = OverlayDark, shape = RoundedCornerShape(10.dp)) {
+              Text(hint, color = Color(0xFFFCD34D), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+            }
+          }
+          state.errorBanner?.let { err ->
+            Surface(color = CrimsonAlert, shape = RoundedCornerShape(10.dp)) {
+              Text(err, color = Color.White, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+            }
+          }
+          state.statusBanner?.let { msg ->
+            Surface(color = OverlayDark, shape = RoundedCornerShape(10.dp)) {
+              Text(msg, color = ScanEmerald, fontSize = 11.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+            }
+          }
+        }
+      }
+
+      when (state.workflowMode) {
+        MobileWorkflowMode.CHECKOUT -> CheckoutBottomPanel(
+          cart = state.cart,
+          customers = state.customers,
+          selectedCustomerId = state.selectedCustomerId,
+          busy = state.actionBusy,
+          onSelectCustomer = viewModel::selectCheckoutCustomer,
+          onOpenCatalog = { viewModel.setCatalogSheetVisible(true) },
+          onChangeQty = viewModel::changeCartQty,
+          onCheckout = { method -> viewModel.completeMobileCheckout(method, state.selectedCustomerId) },
+        )
+        MobileWorkflowMode.WEB_BRIDGE -> WebBridgeBottomPanel(
+          sessions = state.sessions,
+          selectedSessionId = state.selectedSessionId,
+          wsConnected = state.wsConnected,
+          webCartSnapshot = state.webCartSnapshot,
+          lastScanned = state.lastScannedText,
+          onSelectSession = viewModel::selectWebSession,
+          onReconnect = viewModel::reconnectActiveSession,
+          onRemoteAction = viewModel::sendRemoteAction,
+        )
+        MobileWorkflowMode.STOCK_IN -> Surface(
+          modifier = Modifier.fillMaxWidth(),
+          color = CardSurface,
+          border = BorderStroke(1.dp, BorderSlate),
+        ) {
+          Row(
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+          ) {
+            Text(
+              text = state.lastScannedText?.let { "Stock-In Ready • $it" } ?: "Scan barcode or pick item to restock",
+              color = TextPrimary,
+              fontSize = 12.sp,
+              modifier = Modifier.weight(1f),
+            )
+            OutlinedButton(
+              onClick = { viewModel.setCatalogSheetVisible(true) },
+              border = BorderStroke(1.dp, BorderSlate),
+            ) {
+              Icon(Icons.Rounded.Search, null, tint = BrandTeal)
+              Text("Pick Item", color = BrandTeal, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            }
+          }
+        }
+        MobileWorkflowMode.KHATA -> Unit
+      }
     }
+  }
+
+  if (state.showCatalogSheet) {
+    CatalogPickerDialog(
+      products = state.products,
+      isStockMode = state.workflowMode == MobileWorkflowMode.STOCK_IN,
+      busy = state.actionBusy,
+      onSelectForCart = { p -> viewModel.setCatalogSheetVisible(false); viewModel.addProductToCart(p) },
+      onSelectForStock = { p -> viewModel.openProductStockSheet(p) },
+      onSeedStarter = viewModel::seedStarterCatalog,
+      onDismiss = { viewModel.setCatalogSheetVisible(false) },
+    )
   }
 
   state.pendingStockInLookup?.let { lookup ->
@@ -239,10 +315,19 @@ fun ScannerWorkspaceScreen(
       lookup = lookup,
       isPharmacy = isPharmacy,
       suppliers = state.suppliers,
+      existingProducts = state.products,
+      busy = state.actionBusy,
       onDismiss = viewModel::dismissStockInSheet,
-      onSubmit = { name, sell, qty, cost, supId, batch, exp ->
+      onSubmitNewOrRestock = { name, sell, qty, cost, supId, batch, exp ->
         viewModel.submitStockIn(lookup, name, sell, qty, cost, supId, batch, exp)
       },
+      onLinkExisting = { prod, addQty ->
+        viewModel.linkBarcodeToExistingProduct(prod, lookup.barcode, addQty)
+      },
     )
+  }
+
+  state.lastSaleShareText?.let { text ->
+    ReceiptShareDialog(shareText = text, onDismiss = viewModel::dismissShareText)
   }
 }

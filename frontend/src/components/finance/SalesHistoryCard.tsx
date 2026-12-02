@@ -3,7 +3,7 @@
 /**
  * Recent invoices panel supporting estimate receipt reprints and atomic Owner-only sale voids.
  */
-import { Printer, RotateCcw, RotateCw } from "lucide-react";
+import { Download, Printer, RotateCcw, RotateCw } from "lucide-react";
 import type { MemberRole, SaleRecord } from "@/lib/types";
 
 export function SalesHistoryCard({
@@ -19,10 +19,39 @@ export function SalesHistoryCard({
   onReturn: (sale: SaleRecord) => void;
   onVoid: (saleId: string) => Promise<void>;
 }) {
+  const canMutateSales = role === "OWNER" || role === "MANAGER";
+
+  const handleExportCsv = () => {
+    const header = "Invoice #,Date,Method,Channel,Status,Subtotal,Discount,Total NPR,Cash,QR,Credit\n";
+    const body = sales
+      .map(
+        (s) =>
+          `${s.invoiceNumber},${s.createdAt},${s.paymentMethod},${s.source},${s.status},${s.subtotal},${s.discount},${s.totalAmount},${s.cashAmount},${s.digitalAmount},${s.creditAmount}`,
+      )
+      .join("\n");
+    const blob = new Blob([header + body], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `pasalos-sales-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
-      <div className="border-b border-slate-200 px-5 py-3.5">
+      <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
         <h3 className="text-sm font-semibold text-slate-900">Recent Estimates / Sales</h3>
+        {sales.length > 0 && (
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Export CSV
+          </button>
+        )}
       </div>
 
       <div className="overflow-x-auto">
@@ -77,7 +106,7 @@ export function SalesHistoryCard({
                       >
                         <Printer className="h-3.5 w-3.5" />
                       </button>
-                      {role === "OWNER" && s.status === "COMPLETED" && (
+                      {canMutateSales && s.status === "COMPLETED" && (
                         <>
                           <button
                             type="button"

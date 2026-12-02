@@ -1,13 +1,13 @@
 "use client";
 
 /**
- * Purchase / Stock-In modal recording supplier invoice credit/cash totals and
- * creating Pharmacy FEFO expiry batches automatically when sector === "PHARMACY".
+ * Purchase / Stock-In modal supporting pre-selected row restocking, searchable product
+ * lookup, supplier credit logging, and optional Pharmacy FEFO batch details.
  */
 import { X } from "lucide-react";
 import { useState } from "react";
 import { useToast } from "@/components/ui/ToastProvider";
-import { apiFetch } from "@/lib/api-client";
+import { apiFetch, broadcastStoreChange } from "@/lib/api-client";
 import type { PaymentMethod, ProductItem, StoreSector, SupplierItem } from "@/lib/types";
 
 const FIELD_CLS =
@@ -17,20 +17,26 @@ export function QuickStockInModal({
   sector,
   products,
   suppliers,
+  initialProductId,
   onSuccess,
   onClose,
 }: {
   sector: StoreSector;
   products: ProductItem[];
   suppliers: SupplierItem[];
+  initialProductId?: string;
   onSuccess: () => void;
   onClose: () => void;
 }) {
   const { notify } = useToast();
-  const [productId, setProductId] = useState(products[0]?.id ?? "");
+  const startingProduct =
+    products.find((p) => p.id === initialProductId) ?? products[0] ?? null;
+
+  const [filterText, setFilterText] = useState("");
+  const [productId, setProductId] = useState(startingProduct?.id ?? "");
   const [supplierId, setSupplierId] = useState("");
   const [quantity, setQuantity] = useState("10");
-  const [unitCost, setUnitCost] = useState("0");
+  const [unitCost, setUnitCost] = useState(startingProduct?.costPrice ?? "0");
   const [paidAmount, setPaidAmount] = useState("0");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("CREDIT_UDHARO");
   const [referenceNo, setReferenceNo] = useState("");
@@ -38,6 +44,24 @@ export function QuickStockInModal({
   const [expiryDate, setExpiryDate] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const visibleProducts = products.filter((p) => {
+    if (!filterText.trim()) return true;
+    const q = filterText.trim().toLowerCase();
+    return (
+      p.name.toLowerCase().includes(q) ||
+      p.sku.toLowerCase().includes(q) ||
+      (p.barcode?.toLowerCase().includes(q) ?? false)
+    );
+  });
+
+  const handleSelectProduct = (nextId: string) => {
+    setProductId(nextId);
+    const match = products.find((p) => p.id === nextId);
+    if (match?.costPrice) {
+      setUnitCost(match.costPrice);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,13 +79,14 @@ export function QuickStockInModal({
             {
               productId,
               quantity,
-              unitCost,
+              unitCost: unitCost || "0",
               batchNumber: batchNumber.trim() || undefined,
               expiryDate: expiryDate || undefined,
             },
           ],
         }),
       });
+      broadcastStoreChange("INVENTORY");
       notify("success", "Stock-In logged", `Added ${quantity} units to inventory`);
       onSuccess();
     } catch (err) {
@@ -75,9 +100,9 @@ export function QuickStockInModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
         <div className="mb-4 flex items-center justify-between">
-          <h3 className="text-base font-semibold text-slate-900">Record Stock-In / Purchase</h3>
+          <h3 className="text-base font-semibold text-slate-900">Record Stock-In / Receive</h3>
           <button
             type="button"
             onClick={onClose}
@@ -91,10 +116,23 @@ export function QuickStockInModal({
         <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
           <div>
             <label className="mb-1 block font-medium text-slate-700">Product</label>
-            <select required value={productId} onChange={(e) => setProductId(e.target.value)} className={FIELD_CLS}>
-              {products.map((p) => (
+            {!initialProductId && products.length > 6 && (
+              <input
+                value={filterText}
+                onChange={(e) => setFilterText(e.target.value)}
+                placeholder="Quick filter products..."
+                className={`${FIELD_CLS} mb-1.5`}
+              />
+            )}
+            <select
+              required
+              value={productId}
+              onChange={(e) => handleSelectProduct(e.target.value)}
+              className={FIELD_CLS}
+            >
+              {visibleProducts.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.name} ({p.sku})
+                  {p.name} — Now: {Number(p.totalStock)} {p.baseUnit}
                 </option>
               ))}
             </select>
@@ -114,8 +152,8 @@ export function QuickStockInModal({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block font-medium text-slate-700">Quantity</label>
-              <input required type="number" step="0.01" value={quantity} onChange={(e) => setQuantity(e.target.value)} className={`${FIELD_CLS} font-mono tabular-nums`} />
+              <label className="mb-1 block font-medium text-slate-700">Quantity Added *</label>
+              <input required autoFocus type="number" step="0.01" value={quantity} onChange={(e) => setQuantity(e.target.value)} className={`${FIELD_CLS} font-mono tabular-nums`} />
             </div>
             <div>
               <label className="mb-1 block font-medium text-slate-700">Unit Cost (NPR)</label>
@@ -141,9 +179,14 @@ export function QuickStockInModal({
           </div>
 
           {sector === "PHARMACY" && (
-            <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-teal-200 bg-teal-50/50 p-3">
-              <input required value={batchNumber} onChange={(e) => setBatchNumber(e.target.value)} placeholder="Batch #" className={`${FIELD_CLS} font-mono`} />
-              <input required type="date" value={expiryDate} onChange={(e) => setExpiryDate(e.target.value)} className={FIELD_CLS} />
+            <div className="space-y-2 rounded-xl border border-teal-200 bg-teal-50/50 p-3">
+              <div className="text-[11px] font-medium text-teal-900">
+                Pharmacy FEFO Batch (Optional for non-medicine sundries)
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <input value={batchNumber} onChange={(e) => setBatchNumber(e.target.value)} placeholder="Batch #" className={`${FIELD_CLS} font-mono`} />
+                <input type="date" value={expiryDate} onChange={(e) => setExpiryDate(e.target.value)} className={FIELD_CLS} />
+              </div>
             </div>
           )}
 
@@ -159,7 +202,7 @@ export function QuickStockInModal({
             </button>
             <button
               type="submit"
-              disabled={saving}
+              disabled={saving || !productId}
               className="rounded-lg bg-[#0f766e] px-5 py-2 font-semibold text-white hover:bg-[#115e59] disabled:opacity-50"
             >
               {saving ? "Recording..." : "Add Stock"}

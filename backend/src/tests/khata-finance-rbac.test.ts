@@ -172,7 +172,11 @@ describe("Multi-Tenancy, RBAC, Khata, Day-Close & SSE Scan Bridge", () => {
     ).json() as { id: string };
 
     const received: string[] = [];
-    const unsub = subscribeSessionEvents(session.id, (ev) => received.push(`${ev.barcode}:${ev.found}`));
+    const unsub = subscribeSessionEvents(session.id, (ev) => {
+      if (ev.type === "scan") {
+        received.push(`${ev.barcode}:${ev.found}`);
+      }
+    });
 
     const pushKnown = await app.inject({
       method: "POST",
@@ -193,5 +197,115 @@ describe("Multi-Tenancy, RBAC, Khata, Day-Close & SSE Scan Bridge", () => {
 
     expect(pushGlobal.json().lookup.source).toBe("GLOBAL_CATALOG");
     expect(received).toEqual(["8901491101837:true", "4902430840200:false"]);
+
+    // Verify /sessions/active/ and /sessions/:id/events/ replay cursor
+    const activeSessionRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/sessions/active/",
+      headers: auth.headers,
+    });
+    expect(activeSessionRes.statusCode).toBe(200);
+    expect(activeSessionRes.json().id).toBe(session.id);
+
+    const replayRes = await app.inject({
+      method: "GET",
+      url: `/api/v1/sessions/${session.id}/events/`,
+      headers: auth.headers,
+    });
+    expect(replayRes.statusCode).toBe(200);
+    expect((replayRes.json() as { events: unknown[] }).events).toHaveLength(2);
+  });
+
+  it("enforces MANAGER and ACCOUNTANT RBAC cleanly across operations and ledgers", async () => {
+    const owner = await registerFixture(app, "rbac@test.np", "RBAC Mart", "GROCERY");
+
+    await app.inject({
+      method: "POST",
+      url: "/api/v1/store/members/",
+      headers: owner.headers,
+      payload: { email: "acc@test.np", name: "Accountant", password: "Password123!", role: "ACCOUNTANT" },
+    });
+    const accToken = (
+      await app.inject({
+        method: "POST",
+        url: "/api/v1/auth/login/",
+        payload: { email: "acc@test.np", password: "Password123!" },
+      })
+    ).json().accessToken as string;
+    const accHeaders = { authorization: `Bearer ${accToken}`, "x-store-id": owner.storeId };
+
+    // ACCOUNTANT can view sales, movements & dashboard net profit, but cannot create products
+    const salesRead = await app.inject({ method: "GET", url: "/api/v1/sales/", headers: accHeaders });
+    expect(salesRead.statusCode).toBe(200);
+
+    const dashRead = await app.inject({ method: "GET", url: "/api/v1/reports/dashboard/", headers: accHeaders });
+    expect(dashRead.statusCode).toBe(200);
+    expect(dashRead.json().todayNetProfit).toBeDefined();
+
+    const prodDenied = await app.inject({
+      method: "POST",
+      url: "/api/v1/products/",
+      headers: accHeaders,
+      payload: { name: "Blocked Item", sellingPrice: 10 },
+    });
+    expect(prodDenied.statusCode).toBe(403);
+  });
+
+  it("streams real-time scan_push, cart_sync, and remote_action over WebSocket", async () => {
+    const auth = await registerFixture(app, "ws@test.np", "WS Mart", "GROCERY");
+    await app.inject({
+      method: "POST",
+      url: "/api/v1/products/",
+      headers: auth.headers,
+      payload: { sku: "WS-1", barcode: "8901234000019", name: "Instant Tea", sellingPrice: 60, totalStock: 15 },
+    });
+    const session = (
+      await app.inject({ method: "POST", url: "/api/v1/sessions/active/", headers: auth.headers })
+    ).json() as { id: string };
+
+    const address = await app.listen({ port: 0, host: "127.0.0.1" });
+    const wsUrl =
+      address.replace("http://", "ws://") +
+      `/api/v1/sessions/${session.id}/ws/?token=${encodeURIComponent(auth.token)}&storeId=${encodeURIComponent(auth.storeId)}`;
+
+    const frames: Array<Record<string, unknown>> = [];
+    await new Promise<void>((resolve, reject) => {
+      const ws = new WebSocket(wsUrl);
+      const timer = setTimeout(() => {
+        ws.close();
+        reject(new Error("WebSocket test timed out"));
+      }, 6000);
+
+      ws.addEventListener("message", (evt) => {
+        const msg = JSON.parse(String(evt.data)) as Record<string, unknown>;
+        frames.push(msg);
+        if (msg.type === "connected") {
+          ws.send(JSON.stringify({ type: "scan_push", barcode: "8901234000019", format: "EAN-13" }));
+        } else if (msg.type === "scan") {
+          ws.send(
+            JSON.stringify({
+              type: "remote_action",
+              action: "CHECKOUT",
+              paymentMethod: "CASH",
+            }),
+          );
+        } else if (msg.type === "remote_action") {
+          clearTimeout(timer);
+          ws.close();
+          resolve();
+        }
+      });
+      ws.addEventListener("error", () => {
+        clearTimeout(timer);
+        reject(new Error("WebSocket client error"));
+      });
+    });
+
+    expect(frames.some((f) => f.type === "connected")).toBe(true);
+    const scanFrame = frames.find((f) => f.type === "scan");
+    expect(scanFrame?.found).toBe(true);
+    expect(scanFrame?.resolvedName).toBe("Instant Tea");
+    const remoteFrame = frames.find((f) => f.type === "remote_action");
+    expect(remoteFrame?.action).toBe("CHECKOUT");
   });
 });

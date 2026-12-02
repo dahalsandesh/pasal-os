@@ -1,11 +1,19 @@
 /**
- * Multi-tenant store resolution and Role-Based Access Control (OWNER / CASHIER / INVENTORY).
+ * Multi-tenant store resolution and Role-Based Access Control
+ * (OWNER / MANAGER / CASHIER / INVENTORY / ACCOUNTANT).
  * Guarantees every store-scoped query binds to a verified StoreMembership row.
  */
 import type { MemberRole, StoreSector } from "@prisma/client";
 import type { FastifyRequest } from "fastify";
 import { forbidden, unauthorized } from "../lib/errors.js";
 import { prisma } from "../lib/prisma.js";
+
+export const ALL_STORE_ROLES: MemberRole[] = ["OWNER", "MANAGER", "CASHIER", "INVENTORY", "ACCOUNTANT"];
+export const OPS_ADMIN_ROLES: MemberRole[] = ["OWNER", "MANAGER"];
+export const SALES_CASHIER_ROLES: MemberRole[] = ["OWNER", "MANAGER", "CASHIER"];
+export const INVENTORY_MANAGE_ROLES: MemberRole[] = ["OWNER", "MANAGER", "INVENTORY"];
+export const AUDIT_FINANCE_ROLES: MemberRole[] = ["OWNER", "MANAGER", "ACCOUNTANT", "CASHIER"];
+export const LEDGER_VIEW_ROLES: MemberRole[] = ["OWNER", "MANAGER", "ACCOUNTANT"];
 
 export interface TenantContext {
   storeId: string;

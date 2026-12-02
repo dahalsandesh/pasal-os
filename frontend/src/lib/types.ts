@@ -2,7 +2,7 @@
  * Shared TypeScript DTO contracts matching PasalOS backend REST & SSE responses.
  */
 export type StoreSector = "PHARMACY" | "GROCERY" | "LIQUOR" | "CAFE" | "GENERAL";
-export type MemberRole = "OWNER" | "CASHIER" | "INVENTORY";
+export type MemberRole = "OWNER" | "MANAGER" | "CASHIER" | "INVENTORY" | "ACCOUNTANT";
 export type PaymentMethod = "CASH" | "QR_DIGITAL" | "CREDIT_UDHARO" | "SPLIT";
 
 export interface StoreSummary {
@@ -99,14 +99,42 @@ export interface ScanSessionItem {
   active: boolean;
 }
 
+export interface LiveCartItemSnapshot {
+  productId: string;
+  name: string;
+  quantity: number;
+  sellingPrice: number;
+  baseUnit: string;
+}
+
+export interface LiveCartSnapshot {
+  sessionId: string;
+  items: LiveCartItemSnapshot[];
+  discount: number;
+  subtotal: number;
+  total: number;
+  paymentMethod: string;
+  activeQrPayload?: string | null;
+  lastInvoiceNumber?: number | null;
+  updatedAt: string;
+}
+
 export interface SseScanEvent {
-  type: "connected" | "scan";
+  type: "connected" | "scan" | "cart_sync" | "remote_action" | "store_sync" | "pong";
+  eventId?: string;
   sessionId: string;
   barcode?: string;
   format?: string;
   found?: boolean;
   resolvedName?: string;
   product?: ProductItem | null;
+  createdAt?: string;
+  cartState?: LiveCartSnapshot | null;
+  cart?: LiveCartSnapshot;
+  action?: "ADD_QTY" | "SUB_QTY" | "CLEAR_CART" | "SHOW_QR" | "CHECKOUT";
+  productId?: string;
+  paymentMethod?: "CASH" | "QR_DIGITAL";
+  kind?: "INVENTORY" | "SALE";
 }
 
 export interface DashboardMetrics {

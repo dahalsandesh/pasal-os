@@ -6,7 +6,12 @@ import { z } from "zod";
 import { toDecimal } from "../../lib/decimal.js";
 import { prisma } from "../../lib/prisma.js";
 import { authenticate } from "../../middleware/auth.js";
-import { requireStoreRole } from "../../middleware/tenant-rbac.js";
+import {
+  ALL_STORE_ROLES,
+  AUDIT_FINANCE_ROLES,
+  SALES_CASHIER_ROLES,
+  requireStoreRole,
+} from "../../middleware/tenant-rbac.js";
 import {
   closeCashShift,
   computeShiftExpectedCash,
@@ -24,7 +29,7 @@ const ExpenseSchema = z.object({
 export async function financeRoutes(server: FastifyInstance): Promise<void> {
   server.get(
     "/reports/dashboard/",
-    { preHandler: [authenticate, requireStoreRole(["OWNER", "CASHIER", "INVENTORY"])] },
+    { preHandler: [authenticate, requireStoreRole(ALL_STORE_ROLES)] },
     async (request) => {
       const { storeId, sector, role } = request.tenant!;
       return getDashboardMetrics({ storeId, sector, role });
@@ -33,7 +38,7 @@ export async function financeRoutes(server: FastifyInstance): Promise<void> {
 
   server.get(
     "/expenses/",
-    { preHandler: [authenticate, requireStoreRole(["OWNER", "CASHIER"])] },
+    { preHandler: [authenticate, requireStoreRole(AUDIT_FINANCE_ROLES)] },
     async (request) => {
       const expenses = await prisma.expense.findMany({
         where: { storeId: request.tenant!.storeId },
@@ -46,7 +51,7 @@ export async function financeRoutes(server: FastifyInstance): Promise<void> {
 
   server.post(
     "/expenses/",
-    { preHandler: [authenticate, requireStoreRole(["OWNER", "CASHIER"])] },
+    { preHandler: [authenticate, requireStoreRole(SALES_CASHIER_ROLES)] },
     async (request, reply) => {
       const body = ExpenseSchema.parse(request.body);
       const expense = await prisma.expense.create({
@@ -65,7 +70,7 @@ export async function financeRoutes(server: FastifyInstance): Promise<void> {
 
   server.get(
     "/shifts/current/",
-    { preHandler: [authenticate, requireStoreRole(["OWNER", "CASHIER"])] },
+    { preHandler: [authenticate, requireStoreRole(AUDIT_FINANCE_ROLES)] },
     async (request) => {
       const active = await prisma.cashRegisterShift.findFirst({
         where: { storeId: request.tenant!.storeId, status: "OPEN" },
@@ -96,7 +101,7 @@ export async function financeRoutes(server: FastifyInstance): Promise<void> {
 
   server.post(
     "/shifts/open/",
-    { preHandler: [authenticate, requireStoreRole(["OWNER", "CASHIER"])] },
+    { preHandler: [authenticate, requireStoreRole(SALES_CASHIER_ROLES)] },
     async (request, reply) => {
       const body = z.object({ openingCash: z.union([z.number(), z.string()]) }).parse(request.body);
       const shift = await openCashShift(
@@ -110,7 +115,7 @@ export async function financeRoutes(server: FastifyInstance): Promise<void> {
 
   server.post(
     "/shifts/:id/close/",
-    { preHandler: [authenticate, requireStoreRole(["OWNER", "CASHIER"])] },
+    { preHandler: [authenticate, requireStoreRole(SALES_CASHIER_ROLES)] },
     async (request) => {
       const { id } = request.params as { id: string };
       const body = z

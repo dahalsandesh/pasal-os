@@ -5,8 +5,11 @@ import com.pasalos.app.model.BarcodeLookupDto
 import com.pasalos.app.model.CheckoutRequestDto
 import com.pasalos.app.model.CustomerDto
 import com.pasalos.app.model.CustomerListResponseDto
+import com.pasalos.app.model.DashboardMetricsDto
 import com.pasalos.app.model.LoginRequestDto
+import com.pasalos.app.model.PatchProductDto
 import com.pasalos.app.model.ProductDto
+import com.pasalos.app.model.ProductListResponseDto
 import com.pasalos.app.model.PushScanRequestDto
 import com.pasalos.app.model.PushScanResponseDto
 import com.pasalos.app.model.QuickProductCreateDto
@@ -14,17 +17,22 @@ import com.pasalos.app.model.RefreshRequestDto
 import com.pasalos.app.model.SaleResponseDto
 import com.pasalos.app.model.ScanSessionDto
 import com.pasalos.app.model.ScanSessionListResponseDto
+import com.pasalos.app.model.SettleUdharoRequestDto
+import com.pasalos.app.model.StarterSeedResponseDto
 import com.pasalos.app.model.StockInRequestDto
 import com.pasalos.app.model.SupplierDto
 import com.pasalos.app.model.SupplierListResponseDto
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
@@ -32,16 +40,22 @@ import java.util.concurrent.TimeUnit
 private data class ApiErrorBody(val message: String? = null)
 
 /**
- * OkHttp REST client talking natively to PasalOS backend via Bearer JWT + X-Store-ID,
- * transparently refreshing expired access tokens once before bubbling an auth failure.
+ * OkHttp REST + WebSocket client communicating natively with PasalOS backend via JWT + X-Store-ID,
+ * transparently refreshing tokens and setting generous Render cold-start/TLS timeouts.
  */
 class PasalOsApiClient(private val authStore: AuthStore) {
-  private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+  @OptIn(ExperimentalSerializationApi::class)
+  private val json = Json {
+    ignoreUnknownKeys = true
+    encodeDefaults = true
+    explicitNulls = false
+  }
   private val mediaJson = "application/json; charset=utf-8".toMediaType()
   private val client = OkHttpClient.Builder()
-    .connectTimeout(5, TimeUnit.SECONDS)
-    .readTimeout(8, TimeUnit.SECONDS)
-    .writeTimeout(8, TimeUnit.SECONDS)
+    .connectTimeout(20, TimeUnit.SECONDS)
+    .readTimeout(25, TimeUnit.SECONDS)
+    .writeTimeout(25, TimeUnit.SECONDS)
+    .pingInterval(15, TimeUnit.SECONDS)
     .build()
 
   suspend fun login(serverBaseUrl: String, email: String, password: String): AuthSessionDto {
@@ -59,6 +73,18 @@ class PasalOsApiClient(private val authStore: AuthStore) {
     return session
   }
 
+  suspend fun listProducts(): List<ProductDto> {
+    return executeRaw("/products/", "GET", null) {
+      json.decodeFromString<ProductListResponseDto>(it).items
+    }
+  }
+
+  suspend fun seedStarterCatalog(): StarterSeedResponseDto {
+    return executeRaw("/products/seed-starter/", "POST", "{}") {
+      json.decodeFromString<StarterSeedResponseDto>(it)
+    }
+  }
+
   suspend fun lookupBarcode(barcode: String): BarcodeLookupDto {
     val encoded = URLEncoder.encode(barcode.trim(), "UTF-8")
     return executeRaw("/products/lookup/?barcode=$encoded", "GET", null) {
@@ -68,6 +94,12 @@ class PasalOsApiClient(private val authStore: AuthStore) {
 
   suspend fun createQuickProduct(req: QuickProductCreateDto): ProductDto {
     return executeRaw("/products/", "POST", json.encodeToString(req)) {
+      json.decodeFromString<ProductDto>(it)
+    }
+  }
+
+  suspend fun patchProduct(productId: String, req: PatchProductDto): ProductDto {
+    return executeRaw("/products/$productId/", "PATCH", json.encodeToString(req)) {
       json.decodeFromString<ProductDto>(it)
     }
   }
@@ -94,6 +126,23 @@ class PasalOsApiClient(private val authStore: AuthStore) {
     }
   }
 
+  suspend fun settleCustomerUdharo(customerId: String, amount: Double, method: String = "CASH") {
+    val body = json.encodeToString(SettleUdharoRequestDto(amount, method))
+    executeRaw("/customers/$customerId/settle-udharo/", "POST", body) { Unit }
+  }
+
+  suspend fun getDashboardMetrics(): DashboardMetricsDto {
+    return executeRaw("/reports/dashboard/", "GET", null) {
+      json.decodeFromString<DashboardMetricsDto>(it)
+    }
+  }
+
+  suspend fun ensureActiveSession(): ScanSessionDto {
+    return executeRaw("/sessions/active/", "POST", "{}") {
+      json.decodeFromString<ScanSessionDto>(it)
+    }
+  }
+
   suspend fun listScanSessions(): List<ScanSessionDto> {
     return executeRaw("/sessions/", "GET", null) {
       json.decodeFromString<ScanSessionListResponseDto>(it).sessions
@@ -105,6 +154,24 @@ class PasalOsApiClient(private val authStore: AuthStore) {
     return executeRaw("/scans/push/", "POST", body) {
       json.decodeFromString<PushScanResponseDto>(it)
     }
+  }
+
+  suspend fun openCounterWebSocket(
+    sessionId: String,
+    storeId: String,
+    listener: WebSocketListener,
+  ): WebSocket? = withContext(Dispatchers.IO) {
+    val base = authStore.getServerUrl().trimEnd('/')
+    refreshAccessToken(base)
+    val token = authStore.getAccessToken() ?: return@withContext null
+    val wsBase = when {
+      base.startsWith("https://") -> "wss://${base.removePrefix("https://")}"
+      base.startsWith("http://") -> "ws://${base.removePrefix("http://")}"
+      else -> base
+    }
+    val url = "$wsBase/sessions/$sessionId/ws/?token=${URLEncoder.encode(token, "UTF-8")}&storeId=${URLEncoder.encode(storeId, "UTF-8")}"
+    val req = Request.Builder().url(url).build()
+    client.newWebSocket(req, listener)
   }
 
   private suspend fun <T> executeRaw(

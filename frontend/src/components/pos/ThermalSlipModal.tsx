@@ -4,7 +4,7 @@
  * Clean 58mm / 80mm thermal estimate slip preview & print dialog showing dual
  * Bikram Sambat + AD timestamps, line breakdown, tender split, and disclaimer.
  */
-import { Printer, X } from "lucide-react";
+import { MessageCircle, Printer, X } from "lucide-react";
 import { useState } from "react";
 import { QrCodeGraphic } from "@/components/ui/CodeGraphics";
 import { adToBsParts } from "@/lib/bs-date";
@@ -27,6 +27,12 @@ export function ThermalSlipModal({
   const grandTotal = Number(sale.totalAmount);
   const vatTaxable = grandTotal / 1.13;
   const vatAmount = grandTotal - vatTaxable;
+  const whatsappText = [
+    `*${store.storeName}* (${store.vatEnabled ? "Tax Invoice" : "Estimate"} #${sale.invoiceNumber})`,
+    ...sale.items.map((i) => `- ${i.productName} x${Number(i.quantity)} = NPR ${Number(i.lineTotal).toFixed(0)}`),
+    `*Total: NPR ${grandTotal.toFixed(2)}* (${sale.paymentMethod})`,
+    store.receiptFooter || "Thank you!",
+  ].join("\n");
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
@@ -49,6 +55,15 @@ export function ThermalSlipModal({
             ))}
           </div>
           <div className="flex items-center gap-2">
+            <a
+              href={`https://wa.me/?text=${encodeURIComponent(whatsappText)}`}
+              target="_blank"
+              rel="noreferrer"
+              className="flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+            >
+              <MessageCircle className="h-3.5 w-3.5" />
+              WhatsApp
+            </a>
             <button
               type="button"
               onClick={() => window.print()}

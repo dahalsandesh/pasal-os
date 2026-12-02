@@ -252,8 +252,10 @@ export function StoreSettingsModal({
             <input required type="password" minLength={6} value={staffPassword} onChange={(e) => setStaffPassword(e.target.value)} placeholder="Password" className={INPUT_CLS} />
             <div className="flex gap-1.5">
               <select value={staffRole} onChange={(e) => setStaffRole(e.target.value as MemberRole)} className={INPUT_CLS}>
-                <option value="CASHIER">Cashier</option>
-                <option value="INVENTORY">Inventory</option>
+                <option value="CASHIER">Cashier (POS &amp; Shifts)</option>
+                <option value="INVENTORY">Inventory (Stock &amp; Batches)</option>
+                <option value="ACCOUNTANT">Accountant (Reports &amp; Audit)</option>
+                <option value="MANAGER">Manager (Full Ops)</option>
                 <option value="OWNER">Owner</option>
               </select>
               <button type="submit" className="shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-2 font-semibold text-slate-800 hover:bg-slate-50">

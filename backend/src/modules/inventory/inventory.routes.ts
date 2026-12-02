@@ -6,18 +6,24 @@ import { z } from "zod";
 import { notFound } from "../../lib/errors.js";
 import { prisma } from "../../lib/prisma.js";
 import { authenticate } from "../../middleware/auth.js";
-import { requireStoreRole } from "../../middleware/tenant-rbac.js";
+import {
+  ALL_STORE_ROLES,
+  INVENTORY_MANAGE_ROLES,
+  LEDGER_VIEW_ROLES,
+  requireStoreRole,
+} from "../../middleware/tenant-rbac.js";
 import { adjustProductStockAtomic } from "./inventory-adjust.service.js";
 import { importProductsFromCsv } from "./inventory-csv.service.js";
+import { seedStarterCatalogForStore } from "./inventory-starter.service.js";
 import {
   createStoreProduct,
   listStoreProducts,
-  updateStoreProduct,
 } from "./inventory.service.js";
+import { updateStoreProduct } from "./inventory-update.service.js";
 
 const ProductCreateSchema = z.object({
   barcode: z.string().max(128).nullable().optional(),
-  sku: z.string().min(1).max(80),
+  sku: z.string().max(80).optional(),
   name: z.string().min(1).max(160),
   category: z.string().max(80).optional(),
   costPrice: z.union([z.number(), z.string()]).default(0),
@@ -36,19 +42,21 @@ const ProductCreateSchema = z.object({
     .max(500)
     .refine((v) => !v.trim() || /^https?:\/\//i.test(v.trim()), "Image URL must start with http:// or https://")
     .optional(),
-  initialBatchNumber: z.string().max(80).optional(),
-  initialExpiryDate: z.string().optional(),
+  initialBatchNumber: z.string().max(80).nullable().optional().transform((v) => v ?? undefined),
+  initialExpiryDate: z.string().nullable().optional().transform((v) => v ?? undefined),
 });
 
 const ListQuerySchema = z.object({
-  filter: z.enum(["all", "low_stock", "expiring_soon", "expired", "menu_only"]).default("all"),
+  filter: z
+    .enum(["all", "low_stock", "expiring_soon", "expired", "menu_only", "missing_barcode"])
+    .default("all"),
   q: z.string().optional(),
 });
 
 export async function inventoryRoutes(server: FastifyInstance): Promise<void> {
   server.get(
     "/products/",
-    { preHandler: [authenticate, requireStoreRole(["OWNER", "CASHIER", "INVENTORY"])] },
+    { preHandler: [authenticate, requireStoreRole(ALL_STORE_ROLES)] },
     async (request) => {
       const q = ListQuerySchema.parse(request.query);
       const { storeId, sector, role } = request.tenant!;
@@ -59,7 +67,7 @@ export async function inventoryRoutes(server: FastifyInstance): Promise<void> {
 
   server.post(
     "/products/",
-    { preHandler: [authenticate, requireStoreRole(["OWNER", "INVENTORY"])] },
+    { preHandler: [authenticate, requireStoreRole(INVENTORY_MANAGE_ROLES)] },
     async (request, reply) => {
       const body = ProductCreateSchema.parse(request.body);
       const { storeId, userId, role } = request.tenant!;
@@ -68,15 +76,25 @@ export async function inventoryRoutes(server: FastifyInstance): Promise<void> {
     },
   );
 
+  server.post(
+    "/products/seed-starter/",
+    { preHandler: [authenticate, requireStoreRole(INVENTORY_MANAGE_ROLES)] },
+    async (request) => {
+      const { storeId, sector, userId } = request.tenant!;
+      return seedStarterCatalogForStore({ storeId, sector, userId });
+    },
+  );
+
   server.patch(
     "/products/:id/",
-    { preHandler: [authenticate, requireStoreRole(["OWNER", "INVENTORY"])] },
+    { preHandler: [authenticate, requireStoreRole(INVENTORY_MANAGE_ROLES)] },
     async (request) => {
       const { id } = request.params as { id: string };
       const body = ProductCreateSchema.partial().parse(request.body);
       return updateStoreProduct({
         storeId: request.tenant!.storeId,
         productId: id,
+        userId: request.tenant!.userId,
         role: request.tenant!.role,
         data: body,
       });
@@ -99,17 +117,21 @@ export async function inventoryRoutes(server: FastifyInstance): Promise<void> {
 
   server.post(
     "/products/import-csv/",
-    { preHandler: [authenticate, requireStoreRole(["OWNER", "INVENTORY"])] },
+    { preHandler: [authenticate, requireStoreRole(INVENTORY_MANAGE_ROLES)] },
     async (request) => {
       const body = z.object({ csvText: z.string().min(1) }).parse(request.body);
-      const count = await importProductsFromCsv(request.tenant!.storeId, body.csvText);
+      const count = await importProductsFromCsv(
+        request.tenant!.storeId,
+        body.csvText,
+        request.tenant!.userId,
+      );
       return { imported: count };
     },
   );
 
   server.get(
     "/products/:id/batches/",
-    { preHandler: [authenticate, requireStoreRole(["OWNER", "CASHIER", "INVENTORY"])] },
+    { preHandler: [authenticate, requireStoreRole(ALL_STORE_ROLES)] },
     async (request) => {
       const { id } = request.params as { id: string };
       const batches = await prisma.productBatch.findMany({
@@ -122,7 +144,7 @@ export async function inventoryRoutes(server: FastifyInstance): Promise<void> {
 
   server.post(
     "/products/:id/adjust-stock/",
-    { preHandler: [authenticate, requireStoreRole(["OWNER", "INVENTORY"])] },
+    { preHandler: [authenticate, requireStoreRole(INVENTORY_MANAGE_ROLES)] },
     async (request) => {
       const { id } = request.params as { id: string };
       const body = z
@@ -148,7 +170,7 @@ export async function inventoryRoutes(server: FastifyInstance): Promise<void> {
 
   server.get(
     "/inventory/movements/",
-    { preHandler: [authenticate, requireStoreRole(["OWNER", "INVENTORY"])] },
+    { preHandler: [authenticate, requireStoreRole([...INVENTORY_MANAGE_ROLES, ...LEDGER_VIEW_ROLES])] },
     async (request) => {
       const movements = await prisma.stockMovement.findMany({
         where: { storeId: request.tenant!.storeId },

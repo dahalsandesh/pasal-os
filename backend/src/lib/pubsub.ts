@@ -1,7 +1,6 @@
 /**
- * Redis-free real-time scan event bus backed by PostgreSQL LISTEN/NOTIFY.
- * Mirrors events to an in-process EventEmitter so both managed cloud Postgres
- * (Aiven/Render TLS) and local single-process runs deliver SSE frames in <150ms.
+ * Resilient Redis-free real-time event bus backed by PostgreSQL LISTEN/NOTIFY
+ * with in-process EventEmitter fan-out and latest live cart snapshot state.
  */
 import { EventEmitter } from "node:events";
 import pg from "pg";
@@ -20,47 +19,122 @@ export interface SessionScanBroadcast {
   createdAt: string;
 }
 
+export interface LiveCartItemSnapshot {
+  productId: string;
+  name: string;
+  quantity: number;
+  sellingPrice: number;
+  baseUnit: string;
+}
+
+export interface LiveCartSnapshot {
+  sessionId: string;
+  items: LiveCartItemSnapshot[];
+  discount: number;
+  subtotal: number;
+  total: number;
+  paymentMethod: string;
+  activeQrPayload?: string | null;
+  lastInvoiceNumber?: number | null;
+  updatedAt: string;
+}
+
+export type SessionRealtimeMessage =
+  | ({ type: "scan" } & SessionScanBroadcast)
+  | { type: "cart_sync"; sessionId: string; storeId: string; cart: LiveCartSnapshot }
+  | {
+      type: "remote_action";
+      sessionId: string;
+      storeId: string;
+      action: "ADD_QTY" | "SUB_QTY" | "CLEAR_CART" | "SHOW_QR" | "CHECKOUT";
+      productId?: string;
+      paymentMethod?: "CASH" | "QR_DIGITAL";
+    }
+  | { type: "store_sync"; sessionId: string; storeId: string; kind: "INVENTORY" | "SALE" };
+
 const PG_CHANNEL = "pasalos_scan_events";
 const emitter = new EventEmitter();
-emitter.setMaxListeners(200);
+emitter.setMaxListeners(300);
 
+const latestCartBySession = new Map<string, LiveCartSnapshot>();
 let listenClient: pg.Client | null = null;
 let publishPool: pg.Pool | null = null;
-let initialized = false;
+let reconnectTimer: NodeJS.Timeout | null = null;
+let keepaliveTimer: NodeJS.Timeout | null = null;
+let started = false;
 
-export async function startPubSub(): Promise<void> {
-  if (initialized) return;
-  initialized = true;
+async function connectListener(): Promise<void> {
+  if (!started) return;
+  if (listenClient) {
+    await listenClient.end().catch(() => {});
+    listenClient = null;
+  }
 
   const connCfg = buildPgConnectionOptions(getEnv().DATABASE_URL);
-  // Keep pool small (2) to stay safely inside Aiven free tier's 20-connection limit across deploys.
-  publishPool = new pg.Pool({ ...connCfg, max: 2 });
-
   const client = new pg.Client(connCfg);
+
+  const scheduleReconnect = () => {
+    if (!started || reconnectTimer) return;
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null;
+      void connectListener();
+    }, 3_000);
+  };
+
   client.on("notification", (msg) => {
     if (msg.channel !== PG_CHANNEL || !msg.payload) return;
     try {
-      const parsed = JSON.parse(msg.payload) as SessionScanBroadcast;
-      emitter.emit(channelKey(parsed.sessionId), parsed);
+      const parsed = JSON.parse(msg.payload) as SessionRealtimeMessage;
+      dispatchLocally(parsed);
     } catch {
-      // Ignore malformed notification payloads
+      // Ignore malformed payloads
     }
   });
-  client.on("error", () => {
-    // Allow graceful fallback to in-process emitter without crashing server
-  });
+  client.on("error", scheduleReconnect);
+  client.on("end", scheduleReconnect);
 
   try {
     await client.connect();
     await client.query(`LISTEN ${PG_CHANNEL}`);
     listenClient = client;
   } catch {
-    listenClient = null;
+    scheduleReconnect();
   }
 }
 
+function dispatchLocally(msg: SessionRealtimeMessage): void {
+  if (msg.type === "cart_sync") {
+    latestCartBySession.set(msg.sessionId, msg.cart);
+  }
+  emitter.emit(channelKey(msg.sessionId), msg);
+}
+
+export async function startPubSub(): Promise<void> {
+  if (started) return;
+  started = true;
+
+  const connCfg = buildPgConnectionOptions(getEnv().DATABASE_URL);
+  // Keep pool compact (2) so Aiven free tier connection cap stays healthy.
+  publishPool = new pg.Pool({ ...connCfg, max: 2 });
+  await connectListener();
+
+  keepaliveTimer = setInterval(() => {
+    if (listenClient) {
+      void listenClient.query("SELECT 1").catch(() => {});
+    }
+  }, 45_000);
+}
+
 export async function stopPubSub(): Promise<void> {
-  initialized = false;
+  started = false;
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+  }
+  if (keepaliveTimer) {
+    clearInterval(keepaliveTimer);
+    keepaliveTimer = null;
+  }
   if (listenClient) {
     await listenClient.end().catch(() => {});
     listenClient = null;
@@ -71,21 +145,28 @@ export async function stopPubSub(): Promise<void> {
   }
 }
 
-export async function publishScanBroadcast(payload: SessionScanBroadcast): Promise<void> {
-  emitter.emit(channelKey(payload.sessionId), payload);
+export async function publishRealtimeEvent(message: SessionRealtimeMessage): Promise<void> {
+  dispatchLocally(message);
 
   if (publishPool) {
-    try {
-      await publishPool.query("SELECT pg_notify($1, $2)", [PG_CHANNEL, JSON.stringify(payload)]);
-    } catch {
-      // Non-fatal fallback: local EventEmitter already fired
+    const serialized = JSON.stringify(message);
+    if (serialized.length <= 7_500) {
+      await publishPool.query("SELECT pg_notify($1, $2)", [PG_CHANNEL, serialized]).catch(() => {});
     }
   }
 }
 
+export async function publishScanBroadcast(payload: SessionScanBroadcast): Promise<void> {
+  await publishRealtimeEvent({ type: "scan", ...payload });
+}
+
+export function getLatestCartSnapshot(sessionId: string): LiveCartSnapshot | null {
+  return latestCartBySession.get(sessionId) ?? null;
+}
+
 export function subscribeSessionEvents(
   sessionId: string,
-  handler: (event: SessionScanBroadcast) => void,
+  handler: (event: SessionRealtimeMessage) => void,
 ): () => void {
   const key = channelKey(sessionId);
   emitter.on(key, handler);

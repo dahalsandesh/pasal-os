@@ -4,15 +4,21 @@
  */
 import type { MemberRole, Prisma, StoreSector } from "@prisma/client";
 import { toDecimal } from "../../lib/decimal.js";
-import { conflict, notFound } from "../../lib/errors.js";
+import { conflict } from "../../lib/errors.js";
 import { decodeGs1OriginCountry } from "../../lib/gs1.js";
 import { prisma } from "../../lib/prisma.js";
 
-export type InventoryFilter = "all" | "low_stock" | "expiring_soon" | "expired" | "menu_only";
+export type InventoryFilter =
+  | "all"
+  | "low_stock"
+  | "expiring_soon"
+  | "expired"
+  | "menu_only"
+  | "missing_barcode";
 
 export interface ProductCreateInput {
   barcode?: string | null;
-  sku: string;
+  sku?: string;
   name: string;
   category?: string;
   costPrice: number | string;
@@ -102,6 +108,9 @@ export async function listStoreProducts(params: {
     if (params.filter === "low_stock") {
       return p.totalStock.lte(p.lowStockThreshold);
     }
+    if (params.filter === "missing_barcode") {
+      return !p.barcode || p.barcode.trim() === "";
+    }
     const batches = "batches" in p && Array.isArray(p.batches) ? p.batches : [];
     if (params.filter === "expiring_soon") {
       return batches.some((b) => {
@@ -128,7 +137,10 @@ export async function createStoreProduct(params: {
   input: ProductCreateInput;
 }) {
   const barcode = params.input.barcode?.trim() || null;
-  const sku = params.input.sku.trim();
+  const rawSku = params.input.sku?.trim();
+  const sku =
+    rawSku ||
+    (barcode ? `BC-${barcode.slice(-6)}` : `ITM-${Date.now().toString(36).toUpperCase().slice(-6)}`);
 
   if (barcode) {
     const dupBarcode = await prisma.product.findUnique({
@@ -189,6 +201,17 @@ export async function createStoreProduct(params: {
           actorId: params.userId,
         },
       });
+    } else if (stock.gt(0)) {
+      await tx.stockMovement.create({
+        data: {
+          storeId: params.storeId,
+          productId: product.id,
+          movementType: "STOCK_IN",
+          quantityDelta: stock,
+          reason: "Initial opening stock",
+          actorId: params.userId,
+        },
+      });
     }
 
     if (barcode) {
@@ -211,41 +234,4 @@ export async function createStoreProduct(params: {
   });
 
   return serializeProduct(created, params.role);
-}
-
-export async function updateStoreProduct(params: {
-  storeId: string;
-  productId: string;
-  role: MemberRole;
-  data: Partial<ProductCreateInput>;
-}) {
-  const existing = await prisma.product.findFirst({
-    where: { id: params.productId, storeId: params.storeId },
-  });
-  if (!existing) throw notFound("Product not found in active store");
-
-  const updated = await prisma.product.update({
-    where: { id: existing.id },
-    data: {
-      ...(params.data.name !== undefined ? { name: params.data.name.trim() } : {}),
-      ...(params.data.category !== undefined ? { category: params.data.category.trim() } : {}),
-      ...(params.data.costPrice !== undefined ? { costPrice: toDecimal(params.data.costPrice) } : {}),
-      ...(params.data.sellingPrice !== undefined ? { sellingPrice: toDecimal(params.data.sellingPrice) } : {}),
-      ...(params.data.mrp !== undefined ? { mrp: params.data.mrp != null ? toDecimal(params.data.mrp) : null } : {}),
-      ...(params.data.baseUnit !== undefined ? { baseUnit: params.data.baseUnit.trim() } : {}),
-      ...(params.data.packSize !== undefined ? { packSize: params.data.packSize } : {}),
-      ...(params.data.lowStockThreshold !== undefined
-        ? { lowStockThreshold: toDecimal(params.data.lowStockThreshold) }
-        : {}),
-      ...(params.data.isMenuItem !== undefined ? { isMenuItem: params.data.isMenuItem } : {}),
-      ...(params.data.rackLocation !== undefined ? { rackLocation: params.data.rackLocation.trim() } : {}),
-      ...(params.data.genericComposition !== undefined
-        ? { genericComposition: params.data.genericComposition.trim() }
-        : {}),
-      ...(params.data.manufacturer !== undefined ? { manufacturer: params.data.manufacturer.trim() } : {}),
-      ...(params.data.imageUrl !== undefined ? { imageUrl: params.data.imageUrl.trim() } : {}),
-    },
-  });
-
-  return serializeProduct(updated, params.role);
 }

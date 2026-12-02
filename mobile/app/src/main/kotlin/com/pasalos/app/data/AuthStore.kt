@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.pasalos.app.model.AuthSessionDto
+import com.pasalos.app.model.MobileAppProfile
 import com.pasalos.app.model.MobileWorkflowMode
 import com.pasalos.app.model.StoreSummaryDto
 import com.pasalos.app.model.UserDto
@@ -17,7 +18,7 @@ private val Context.pasalDataStore by preferencesDataStore(name = "pasalos_auth_
 
 /**
  * Encrypted-at-app-sandbox DataStore persisting server URL, JWT credentials,
- * selected tenant store, and active workflow across app restarts.
+ * selected tenant store, operation profile, and active workflow across restarts.
  */
 class AuthStore(private val context: Context) {
   private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
@@ -49,6 +50,12 @@ class AuthStore(private val context: Context) {
     prefs[KEY_WORKFLOW]?.let { raw ->
       MobileWorkflowMode.entries.firstOrNull { it.name == raw }
     } ?: MobileWorkflowMode.CHECKOUT
+  }
+
+  val appProfileFlow: Flow<MobileAppProfile> = context.pasalDataStore.data.map { prefs ->
+    prefs[KEY_APP_PROFILE]?.let { raw ->
+      MobileAppProfile.entries.firstOrNull { it.name == raw }
+    } ?: MobileAppProfile.ALL_IN_ONE
   }
 
   suspend fun getServerUrl(): String = serverBaseUrlFlow.first()
@@ -86,6 +93,10 @@ class AuthStore(private val context: Context) {
     context.pasalDataStore.edit { it[KEY_WORKFLOW] = mode.name }
   }
 
+  suspend fun setAppProfile(profile: MobileAppProfile) {
+    context.pasalDataStore.edit { it[KEY_APP_PROFILE] = profile.name }
+  }
+
   suspend fun clearSession() {
     context.pasalDataStore.edit { prefs ->
       prefs.remove(KEY_ACCESS_TOKEN)
@@ -106,5 +117,6 @@ class AuthStore(private val context: Context) {
     private val KEY_STORES_JSON = stringPreferencesKey("stores_json")
     private val KEY_ACTIVE_STORE_ID = stringPreferencesKey("active_store_id")
     private val KEY_WORKFLOW = stringPreferencesKey("workflow_mode")
+    private val KEY_APP_PROFILE = stringPreferencesKey("app_profile")
   }
 }

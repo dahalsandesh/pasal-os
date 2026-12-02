@@ -1,12 +1,19 @@
 package com.pasalos.app.model
 
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PasalOsDtoSerializationTest {
-  private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+  @OptIn(ExperimentalSerializationApi::class)
+  private val json = Json {
+    ignoreUnknownKeys = true
+    encodeDefaults = true
+    explicitNulls = false
+  }
 
   @Test
   fun parsesAuthSessionAndLookupContractsCleanly() {
@@ -41,5 +48,24 @@ class PasalOsDtoSerializationTest {
       CheckoutRequestDto(items = listOf(CheckoutLineDto("p1", 2.0)), paymentMethod = "CASH"),
     )
     assertTrue(checkoutStr.contains("PASALOS_MOBILE"))
+  }
+
+  @Test
+  fun omitsNullOptionalFieldsOnStockInAndParsesWsEnvelope() {
+    val stockInStr = json.encodeToString(
+      StockInRequestDto(
+        supplierId = null,
+        items = listOf(StockInLineDto(productId = "p1", quantity = 10.0, unitCost = 20.0, batchNumber = null, expiryDate = null)),
+      ),
+    )
+    assertFalse(stockInStr.contains("batchNumber"))
+    assertFalse(stockInStr.contains("expiryDate"))
+
+    val wsRaw = """
+      {"type":"cart_sync","cart":{"sessionId":"s1","items":[{"productId":"p1","name":"Wai Wai","quantity":2,"sellingPrice":25}],"subtotal":50,"total":50}}
+    """.trimIndent()
+    val wsEnv = json.decodeFromString<WsIncomingEnvelopeDto>(wsRaw)
+    assertEquals("cart_sync", wsEnv.type)
+    assertEquals(50.0, wsEnv.cart?.total ?: 0.0, 0.01)
   }
 }
