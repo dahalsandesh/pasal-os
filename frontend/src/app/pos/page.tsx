@@ -4,7 +4,7 @@
  * Primary Web POS workspace pairing USB scanner / search grid with live SSE phone sync,
  * Cafe table tabs, responsive checkout cart, and Toast alerts.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
 import { CafeTabsPanel } from "@/components/pos/CafeTabsPanel";
 import { PosBridgeBanner } from "@/components/pos/PosBridgeBanner";
@@ -13,6 +13,7 @@ import { PosProductGrid } from "@/components/pos/PosProductGrid";
 import { ThermalSlipModal } from "@/components/pos/ThermalSlipModal";
 import { UnknownBarcodeModal } from "@/components/pos/UnknownBarcodeModal";
 import { useToast } from "@/components/ui/ToastProvider";
+import { usePosKeyboard } from "@/hooks/usePosKeyboard";
 import { apiFetch, getActiveStore, loadStoredSession } from "@/lib/api-client";
 import type { CartLineDraft } from "@/lib/print-slip";
 import type {
@@ -36,6 +37,8 @@ export default function PosPage() {
   const [cart, setCart] = useState<CartLineDraft[]>([]);
   const [unknownLookup, setUnknownLookup] = useState<BarcodeLookupResponse | null>(null);
   const [completedSale, setCompletedSale] = useState<SaleRecord | null>(null);
+  const barcodeRef = useRef<HTMLInputElement | null>(null);
+  const searchRef = useRef<HTMLInputElement | null>(null);
 
   const loadPosData = useCallback(
     async (activeStore: StoreSummary) => {
@@ -83,6 +86,7 @@ export default function PosPage() {
           sellingPrice: Number.parseFloat(product.sellingPrice),
           quantity: 1,
           baseUnit: product.baseUnit,
+          packSize: product.packSize,
         },
       ];
     });
@@ -109,36 +113,16 @@ export default function PosPage() {
     [addProductToCart, notify],
   );
 
-  // Capture physical USB / Bluetooth HID barcode scanner bursts even when focus is outside inputs
-  useEffect(() => {
-    let buffer = "";
-    let lastTick = 0;
-
-    const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      const tag = target?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || unknownLookup || completedSale) {
-        return;
-      }
-      const now = Date.now();
-      if (now - lastTick > 90) buffer = "";
-      lastTick = now;
-
-      if (e.key === "Enter" && buffer.length >= 4) {
-        e.preventDefault();
-        const code = buffer;
-        buffer = "";
-        void handleBarcodeLookup(code);
-        return;
-      }
-      if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        buffer += e.key;
-      }
-    };
-
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [handleBarcodeLookup, unknownLookup, completedSale]);
+  usePosKeyboard({
+    barcodeRef,
+    searchRef,
+    modalOpen: Boolean(unknownLookup || completedSale),
+    onBarcodeScan: (code) => void handleBarcodeLookup(code),
+    onEscape: () => {
+      setUnknownLookup(null);
+      setCompletedSale(null);
+    },
+  });
 
   const handleRemoteScan = useCallback(
     (event: SseScanEvent) => {
@@ -235,6 +219,8 @@ export default function PosPage() {
               products={products}
               query={query}
               barcodeInput={barcodeInput}
+              barcodeRef={barcodeRef}
+              searchRef={searchRef}
               onQueryChange={setQuery}
               onBarcodeChange={setBarcodeInput}
               onBarcodeSubmit={(code) => void handleBarcodeLookup(code)}
@@ -251,7 +237,9 @@ export default function PosPage() {
                 setCart((prev) =>
                   prev
                     .map((l) =>
-                      l.productId === productId ? { ...l, quantity: l.quantity + delta } : l,
+                      l.productId === productId
+                        ? { ...l, quantity: Math.round((l.quantity + delta) * 100) / 100 }
+                        : l,
                     )
                     .filter((l) => l.quantity > 0),
                 );

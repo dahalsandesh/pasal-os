@@ -7,6 +7,7 @@ import { prisma } from "../../lib/prisma.js";
 import { authenticate } from "../../middleware/auth.js";
 import { requireStoreRole } from "../../middleware/tenant-rbac.js";
 import { completeCheckout } from "./sales.service.js";
+import { returnSaleItems } from "./return.service.js";
 import { closeCafeTab, openOrAppendCafeTab } from "./tabs.service.js";
 import { voidCompletedSale } from "./void.service.js";
 
@@ -133,6 +134,35 @@ export async function salesRoutes(server: FastifyInstance): Promise<void> {
         storeId: request.tenant!.storeId,
         saleId: id,
         actorId: request.tenant!.userId,
+        reason: body.reason,
+      });
+    },
+  );
+
+  server.post(
+    "/sales/:id/return-items/",
+    { preHandler: [authenticate, requireStoreRole(["OWNER"])] },
+    async (request) => {
+      const { id } = request.params as { id: string };
+      const body = z
+        .object({
+          items: z
+            .array(
+              z.object({
+                saleItemId: z.string().min(1),
+                quantity: z.union([z.number(), z.string()]),
+              }),
+            )
+            .min(1),
+          reason: z.string().max(200).optional(),
+        })
+        .parse(request.body);
+
+      return returnSaleItems({
+        storeId: request.tenant!.storeId,
+        saleId: id,
+        actorId: request.tenant!.userId,
+        items: body.items,
         reason: body.reason,
       });
     },

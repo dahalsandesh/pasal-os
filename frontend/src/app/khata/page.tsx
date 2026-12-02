@@ -10,10 +10,12 @@ import { SettlePartyModal } from "@/components/khata/SettlePartyModal";
 import { AppShell } from "@/components/layout/AppShell";
 import { useToast } from "@/components/ui/ToastProvider";
 import { apiFetch, getActiveStore, loadStoredSession } from "@/lib/api-client";
+import { useLocale } from "@/lib/i18n";
 import type { CustomerItem, StoreSummary, SupplierItem } from "@/lib/types";
 
 export default function KhataPage() {
   const { notify } = useToast();
+  const { t } = useLocale();
   const [store, setStore] = useState<StoreSummary | null>(null);
   const [tab, setTab] = useState<"customers" | "suppliers">("customers");
   const [customers, setCustomers] = useState<CustomerItem[]>([]);
@@ -90,7 +92,7 @@ export default function KhataPage() {
                   : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
               }`}
             >
-              Customer Udharo ({customers.length})
+              {t("cust_udharo")} ({customers.length})
             </button>
             {store?.role !== "CASHIER" && (
               <button
@@ -102,7 +104,7 @@ export default function KhataPage() {
                     : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
                 }`}
               >
-                Supplier Sahuji ({suppliers.length})
+                {t("sup_sahuji")} ({suppliers.length})
               </button>
             )}
           </div>

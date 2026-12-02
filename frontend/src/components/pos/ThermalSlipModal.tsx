@@ -8,6 +8,7 @@ import { Printer, X } from "lucide-react";
 import { useState } from "react";
 import { QrCodeGraphic } from "@/components/ui/CodeGraphics";
 import { adToBsParts } from "@/lib/bs-date";
+import { useLocale } from "@/lib/i18n";
 import { buildDynamicPaymentQrPayload } from "@/lib/qr-barcode";
 import type { SaleRecord, StoreSummary } from "@/lib/types";
 
@@ -20,8 +21,12 @@ export function ThermalSlipModal({
   store: StoreSummary;
   onClose: () => void;
 }) {
+  const { t } = useLocale();
   const [paperWidth, setPaperWidth] = useState<"58mm" | "80mm">("80mm");
   const dualDate = adToBsParts(sale.createdAt);
+  const grandTotal = Number(sale.totalAmount);
+  const vatTaxable = grandTotal / 1.13;
+  const vatAmount = grandTotal - vatTaxable;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
@@ -70,7 +75,10 @@ export function ThermalSlipModal({
           >
             <div className="border-b border-dashed border-slate-300 pb-2 text-center">
               <div className="text-sm font-bold uppercase">{store.storeName}</div>
-              <div>Estimate Slip #{sale.invoiceNumber}</div>
+              {store.panNumber && <div className="text-[10px]">PAN: {store.panNumber}</div>}
+              <div>
+                {store.vatEnabled ? t("tax_invoice") : t("estimate_slip")} #{sale.invoiceNumber}
+              </div>
               {store.useBsDates && <div>{dualDate.bsFormatted}</div>}
               <div className="text-[11px] text-slate-600">{dualDate.adFormatted}</div>
               {sale.customer && <div>Customer: {sale.customer.name}</div>}
@@ -107,9 +115,15 @@ export function ThermalSlipModal({
                 </div>
               )}
               <div className="flex justify-between text-xs font-bold">
-                <span>Grand Total</span>
-                <span>NPR {Number(sale.totalAmount).toFixed(2)}</span>
+                <span>{t("grand_total")}</span>
+                <span>NPR {grandTotal.toFixed(2)}</span>
               </div>
+              {store.vatEnabled && (
+                <div className="flex justify-between text-[10px] text-slate-600">
+                  <span>Taxable: {vatTaxable.toFixed(2)}</span>
+                  <span>13% VAT: {vatAmount.toFixed(2)}</span>
+                </div>
+              )}
               <div className="flex justify-between text-[10px] text-slate-600">
                 <span>Payment ({sale.paymentMethod})</span>
                 <span>

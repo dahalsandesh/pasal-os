@@ -12,6 +12,8 @@ export interface StoreSummary {
   role: MemberRole;
   currency: string;
   useBsDates: boolean;
+  panNumber?: string;
+  vatEnabled?: boolean;
   taxDisclaimer: string;
   qrMerchantCode?: string;
   qrProviderLabel?: string;
@@ -203,6 +205,8 @@ export interface StoreSettingsResponse {
     phone: string;
     address: string;
     useBsDates: boolean;
+    panNumber?: string;
+    vatEnabled?: boolean;
     taxDisclaimer: string;
     qrMerchantCode: string;
     qrProviderLabel: string;
@@ -221,5 +225,17 @@ export interface StoreSettingsResponse {
     externalUrlPreferred: boolean;
   };
 }
+
+export interface StockMovementItem {
+  id: string;
+  productId: string;
+  movementType: "SALE" | "VOID_RETURN" | "STOCK_IN" | "ADJUSTMENT";
+  quantityDelta: string;
+  referenceId: string;
+  reason: string;
+  createdAt: string;
+  product: { name: string; sku: string };
+}
+
 
 

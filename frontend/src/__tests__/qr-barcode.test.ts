@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { DICTIONARY } from "../lib/i18n";
 import { buildDynamicPaymentQrPayload, encodeCode128B } from "../lib/qr-barcode";
 
 describe("Dynamic Payment QR & Code-128 Barcode Generators", () => {
@@ -21,5 +22,12 @@ describe("Dynamic Payment QR & Code-128 Barcode Generators", () => {
     const bars = encodeCode128B("8901491101837");
     expect(bars.length).toBeGreaterThan(80);
     expect(bars.every((w) => w >= 1 && w <= 4)).toBe(true);
+  });
+
+  it("maintains matching English and Nepali dictionary keys for zero-drift UI localization", () => {
+    const enKeys = Object.keys(DICTIONARY.en).sort();
+    const neKeys = Object.keys(DICTIONARY.ne).sort();
+    expect(neKeys).toEqual(enKeys);
+    expect(DICTIONARY.ne.udharo).toBe("उधारो");
   });
 });

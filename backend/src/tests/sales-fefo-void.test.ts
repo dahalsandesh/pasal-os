@@ -218,11 +218,47 @@ describe("Sales Checkout, Pharmacy FEFO & Atomic Void", () => {
       method: "PATCH",
       url: "/api/v1/store/settings/",
       headers: auth.headers,
-      payload: { qrMerchantCode: "NPQR:PULSE-99", qrProviderLabel: "eSewa QR" },
+      payload: { qrMerchantCode: "NPQR:PULSE-99", qrProviderLabel: "eSewa QR", panNumber: "601234567", vatEnabled: true },
     });
     expect(storePatch.statusCode).toBe(200);
-    expect((storePatch.json() as { store: { qrMerchantCode: string } }).store.qrMerchantCode).toBe(
-      "NPQR:PULSE-99",
-    );
+    const updatedStore = (storePatch.json() as { store: { qrMerchantCode: string; panNumber: string; vatEnabled: boolean } }).store;
+    expect(updatedStore.qrMerchantCode).toBe("NPQR:PULSE-99");
+    expect(updatedStore.panNumber).toBe("601234567");
+    expect(updatedStore.vatEnabled).toBe(true);
+  });
+
+  it("handles partial item returns accurately without voiding the entire invoice", async () => {
+    const auth = await registerFixture(app, "ret@test.np", "Return Mart", "GROCERY");
+    const prod = (
+      await app.inject({
+        method: "POST",
+        url: "/api/v1/products/",
+        headers: auth.headers,
+        payload: { sku: "RT-1", name: "Soap Bar", costPrice: 30, sellingPrice: 50, totalStock: 10 },
+      })
+    ).json() as { id: string };
+
+    const saleRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/sales/checkout/",
+      headers: auth.headers,
+      payload: { items: [{ productId: prod.id, quantity: 4 }], paymentMethod: "CASH" },
+    });
+    expect(saleRes.statusCode).toBe(201);
+    const sale = saleRes.json() as { id: string; items: Array<{ id: string }> };
+
+    const retRes = await app.inject({
+      method: "POST",
+      url: `/api/v1/sales/${sale.id}/return-items/`,
+      headers: auth.headers,
+      payload: { items: [{ saleItemId: sale.items[0]!.id, quantity: 1 }], reason: "Damaged box" },
+    });
+    expect(retRes.statusCode).toBe(200);
+    expect((retRes.json() as { refundAmount: string; sale: { totalAmount: string; status: string } }).refundAmount).toBe("50.00");
+    expect((retRes.json() as { sale: { totalAmount: string; status: string } }).sale.totalAmount).toBe("150");
+    expect((retRes.json() as { sale: { status: string } }).sale.status).toBe("COMPLETED");
+
+    const updatedProd = await prisma.product.findUniqueOrThrow({ where: { id: prod.id } });
+    expect(Number(updatedProd.totalStock)).toBe(7);
   });
 });

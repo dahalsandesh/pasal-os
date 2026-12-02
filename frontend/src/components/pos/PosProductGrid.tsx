@@ -4,6 +4,7 @@
  * Searchable POS item grid pairing USB barcode wedge input with clean clickable cards.
  */
 import { Barcode, Search } from "lucide-react";
+import type { RefObject } from "react";
 import { ProductThumb } from "@/components/ui/CodeGraphics";
 import type { ProductItem, StoreSector } from "@/lib/types";
 
@@ -12,6 +13,8 @@ export function PosProductGrid({
   products,
   query,
   barcodeInput,
+  barcodeRef,
+  searchRef,
   onQueryChange,
   onBarcodeChange,
   onBarcodeSubmit,
@@ -21,6 +24,8 @@ export function PosProductGrid({
   products: ProductItem[];
   query: string;
   barcodeInput: string;
+  barcodeRef?: RefObject<HTMLInputElement | null>;
+  searchRef?: RefObject<HTMLInputElement | null>;
   onQueryChange: (v: string) => void;
   onBarcodeChange: (v: string) => void;
   onBarcodeSubmit: (code: string) => void;
@@ -51,9 +56,10 @@ export function PosProductGrid({
         >
           <Barcode className="h-4 w-4 text-teal-700" />
           <input
+            ref={barcodeRef}
             value={barcodeInput}
             onChange={(e) => onBarcodeChange(e.target.value)}
-            placeholder="Scan USB Barcode + Enter..."
+            placeholder="Scan Barcode (F8) + Enter..."
             className="w-full bg-transparent text-xs text-slate-900 placeholder:text-slate-400 outline-none"
           />
         </form>
@@ -61,9 +67,10 @@ export function PosProductGrid({
         <div className="flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 shadow-xs focus-within:border-teal-600">
           <Search className="h-4 w-4 text-slate-400" />
           <input
+            ref={searchRef}
             value={query}
             onChange={(e) => onQueryChange(e.target.value)}
-            placeholder="Search name, SKU, or generic..."
+            placeholder="Search name, SKU, or generic (/)..."
             className="w-full bg-transparent text-xs text-slate-900 placeholder:text-slate-400 outline-none"
           />
         </div>

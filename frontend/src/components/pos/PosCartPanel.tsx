@@ -7,6 +7,7 @@
 import { CheckCircle2, Minus, Plus, QrCode, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { DynamicQrModal } from "@/components/pos/DynamicQrModal";
+import { useLocale } from "@/lib/i18n";
 import { calculateCartTotals, type CartLineDraft } from "@/lib/print-slip";
 import type { CustomerItem, PaymentMethod, StoreSummary } from "@/lib/types";
 
@@ -32,6 +33,7 @@ export function PosCartPanel({
     customerId?: string;
   }) => Promise<void>;
 }) {
+  const { t } = useLocale();
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("CASH");
   const [discount, setDiscount] = useState("0");
   const [customerId, setCustomerId] = useState("");
@@ -116,7 +118,7 @@ export function PosCartPanel({
                 >
                   <Minus className="h-3 w-3" />
                 </button>
-                <span className="w-7 text-center font-semibold tabular-nums text-slate-900">
+                <span className="w-9 text-center font-semibold tabular-nums text-slate-900">
                   {line.quantity}
                 </span>
                 <button
@@ -126,6 +128,16 @@ export function PosCartPanel({
                 >
                   <Plus className="h-3 w-3" />
                 </button>
+                {line.packSize && line.packSize > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => onChangeQty(line.productId, Number((1 / line.packSize!).toFixed(2)))}
+                    title={`Add 1 loose unit (1/${line.packSize} ${line.baseUnit})`}
+                    className="rounded-md border border-teal-200 bg-teal-50 px-1.5 py-1 text-[10px] font-semibold text-teal-800 hover:bg-teal-100"
+                  >
+                    +1/{line.packSize}
+                  </button>
+                )}
               </div>
               <div className="w-20 text-right font-semibold tabular-nums text-teal-700">
                 {(line.sellingPrice * line.quantity).toFixed(2)}
@@ -138,7 +150,7 @@ export function PosCartPanel({
       <div className="mt-4 space-y-3 border-t border-slate-100 pt-4 text-xs">
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="mb-1 block text-[11px] font-medium text-slate-600">Discount (NPR)</label>
+            <label className="mb-1 block text-[11px] font-medium text-slate-600">{t("discount")}</label>
             <input
               type="number"
               min="0"
@@ -149,7 +161,7 @@ export function PosCartPanel({
             />
           </div>
           <div>
-            <label className="mb-1 block text-[11px] font-medium text-slate-600">Customer (Optional)</label>
+            <label className="mb-1 block text-[11px] font-medium text-slate-600">{t("customer")}</label>
             <select
               value={customerId}
               onChange={(e) => setCustomerId(e.target.value)}
@@ -177,7 +189,13 @@ export function PosCartPanel({
                   : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
               }`}
             >
-              {method === "QR_DIGITAL" ? "Fonepay/QR" : method === "CREDIT_UDHARO" ? "Udharo" : method}
+              {method === "CASH"
+                ? t("cash")
+                : method === "QR_DIGITAL"
+                  ? "Fonepay/QR"
+                  : method === "CREDIT_UDHARO"
+                    ? t("udharo")
+                    : method}
             </button>
           ))}
         </div>
@@ -207,7 +225,7 @@ export function PosCartPanel({
         )}
 
         <div className="flex items-center justify-between pt-1 text-base font-semibold text-slate-900">
-          <span>Grand Total</span>
+          <span>{t("grand_total")}</span>
           <span className="font-bold tabular-nums text-teal-800">NPR {totals.totalDisplay}</span>
         </div>
 
@@ -224,6 +242,7 @@ export function PosCartPanel({
         )}
 
         <button
+          id="pos-primary-checkout-btn"
           type="button"
           disabled={submitting || lines.length === 0}
           onClick={() => {
@@ -239,8 +258,8 @@ export function PosCartPanel({
           {submitting
             ? "Processing..."
             : paymentMethod === "QR_DIGITAL"
-              ? "Pay via Dynamic QR & Print"
-              : "Complete Sale & Print Estimate"}
+              ? "Pay via Dynamic QR & Print (F2)"
+              : `${t("complete_sale")} (F2)`}
         </button>
 
         {paymentMethod === "QR_DIGITAL" && lines.length > 0 && (

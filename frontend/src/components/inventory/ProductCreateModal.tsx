@@ -40,6 +40,7 @@ export function ProductCreateModal({
   const [sellingPrice, setSellingPrice] = useState(editingProduct?.sellingPrice ?? "");
   const [totalStock, setTotalStock] = useState(editingProduct?.totalStock ?? "0");
   const [lowThreshold, setLowThreshold] = useState(editingProduct?.lowStockThreshold ?? "5");
+  const [packSize, setPackSize] = useState(String(editingProduct?.packSize ?? (sector === "PHARMACY" ? 10 : 1)));
   const [genericComposition, setGenericComposition] = useState(
     editingProduct?.genericComposition ?? "",
   );
@@ -64,6 +65,7 @@ export function ProductCreateModal({
             name: name.trim(),
             category: category.trim() || "General",
             baseUnit: baseUnit.trim() || "pcs",
+            packSize: Math.max(1, Number.parseInt(packSize || "1", 10) || 1),
             costPrice,
             sellingPrice,
             lowStockThreshold: lowThreshold,
@@ -79,6 +81,7 @@ export function ProductCreateModal({
             barcode: barcode.trim() || null,
             category: category.trim() || "General",
             baseUnit: baseUnit.trim() || "pcs",
+            packSize: Math.max(1, Number.parseInt(packSize || "1", 10) || 1),
             costPrice,
             sellingPrice,
             totalStock,
@@ -176,6 +179,10 @@ export function ProductCreateModal({
             <div>
               <label className="mb-1 block font-medium text-slate-700">Low Stock Alert At</label>
               <input type="number" step="0.01" value={lowThreshold} onChange={(e) => setLowThreshold(e.target.value)} className={`${FIELD_CLS} font-mono tabular-nums`} />
+            </div>
+            <div>
+              <label className="mb-1 block font-medium text-slate-700">Units per Pack</label>
+              <input type="number" min="1" step="1" value={packSize} onChange={(e) => setPackSize(e.target.value)} className={`${FIELD_CLS} tabular-nums`} />
             </div>
             <div>
               <label className="mb-1 block font-medium text-slate-700">Rack / Shelf</label>

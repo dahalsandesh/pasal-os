@@ -1,0 +1,7 @@
+{
+  "name": "pasalos-monorepo",
+  "private": true,
+  "scripts": {
+    "build": "cd frontend && npm ci && BUILD_TARGET=cloudflare npm run build"
+  }
+}

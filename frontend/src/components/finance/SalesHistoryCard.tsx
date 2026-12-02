@@ -3,18 +3,20 @@
 /**
  * Recent invoices panel supporting estimate receipt reprints and atomic Owner-only sale voids.
  */
-import { Printer, RotateCcw } from "lucide-react";
+import { Printer, RotateCcw, RotateCw } from "lucide-react";
 import type { MemberRole, SaleRecord } from "@/lib/types";
 
 export function SalesHistoryCard({
   sales,
   role,
   onPrint,
+  onReturn,
   onVoid,
 }: {
   sales: SaleRecord[];
   role: MemberRole;
   onPrint: (sale: SaleRecord) => void;
+  onReturn: (sale: SaleRecord) => void;
   onVoid: (saleId: string) => Promise<void>;
 }) {
   return (
@@ -76,15 +78,26 @@ export function SalesHistoryCard({
                         <Printer className="h-3.5 w-3.5" />
                       </button>
                       {role === "OWNER" && s.status === "COMPLETED" && (
-                        <button
-                          type="button"
-                          onClick={() => void onVoid(s.id)}
-                          aria-label="Atomic Void Sale"
-                          title="Atomic Void Sale"
-                          className="rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-rose-700 hover:bg-rose-100"
-                        >
-                          <RotateCcw className="h-3.5 w-3.5" />
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => onReturn(s)}
+                            aria-label="Return Selected Items"
+                            title="Return Selected Items"
+                            className="rounded-lg border border-amber-200 bg-amber-50 p-1.5 text-amber-800 hover:bg-amber-100"
+                          >
+                            <RotateCw className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void onVoid(s.id)}
+                            aria-label="Atomic Void Sale"
+                            title="Atomic Void Sale"
+                            className="rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-rose-700 hover:bg-rose-100"
+                          >
+                            <RotateCcw className="h-3.5 w-3.5" />
+                          </button>
+                        </>
                       )}
                     </div>
                   </td>

@@ -7,6 +7,7 @@ export interface CartLineDraft {
   sellingPrice: number;
   quantity: number;
   baseUnit: string;
+  packSize?: number;
 }
 
 export interface CartTotals {

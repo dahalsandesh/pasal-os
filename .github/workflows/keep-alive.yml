@@ -1,10 +1,10 @@
 name: Render Backend Keep-Alive
 
 # Render free tier sleeps after 15 minutes of inactivity.
-# Running every 13 minutes guarantees awake response times without burning build minutes.
+# Backup ping alongside Cloudflare Worker Cron Trigger (`*/10 * * * *`).
 on:
   schedule:
-    - cron: '*/13 * * * *'
+    - cron: '*/10 * * * *'
   workflow_dispatch:
 
 jobs:
