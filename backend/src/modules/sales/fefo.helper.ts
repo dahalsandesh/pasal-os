@@ -26,6 +26,7 @@ export async function deductProductStockAtomic(params: {
   sector: StoreSector;
   productId: string;
   quantity: Prisma.Decimal;
+  priceTier?: "RETAIL" | "WHOLESALE";
   overrideUnitPrice?: Prisma.Decimal;
 }): Promise<StockDeductionResult> {
   const { tx, storeId, sector, productId, quantity } = params;
@@ -34,9 +35,16 @@ export async function deductProductStockAtomic(params: {
   }
 
   const lockedRows = await tx.$queryRaw<
-    Array<{ id: string; name: string; totalStock: string; sellingPrice: string; costPrice: string }>
+    Array<{
+      id: string;
+      name: string;
+      totalStock: string;
+      sellingPrice: string;
+      wholesalePrice: string | null;
+      costPrice: string;
+    }>
   >`
-    SELECT id, name, "totalStock"::text, "sellingPrice"::text, "costPrice"::text
+    SELECT id, name, "totalStock"::text, "sellingPrice"::text, "wholesalePrice"::text, "costPrice"::text
     FROM "Product"
     WHERE id = ${productId} AND "storeId" = ${storeId}
     FOR UPDATE
@@ -54,7 +62,11 @@ export async function deductProductStockAtomic(params: {
     );
   }
 
-  const unitPrice = params.overrideUnitPrice ?? toDecimal(product.sellingPrice);
+  const tierPrice =
+    params.priceTier === "WHOLESALE" && product.wholesalePrice
+      ? toDecimal(product.wholesalePrice)
+      : toDecimal(product.sellingPrice);
+  const unitPrice = params.overrideUnitPrice ?? tierPrice;
   const allocations: Array<{ batchId: string; quantity: Prisma.Decimal; unitCost: Prisma.Decimal }> = [];
   let effectiveUnitCost = toDecimal(product.costPrice);
 

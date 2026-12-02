@@ -1,9 +1,17 @@
 /**
  * Shared TypeScript DTO contracts matching PasalOS backend REST & SSE responses.
  */
-export type StoreSector = "PHARMACY" | "GROCERY" | "LIQUOR" | "CAFE" | "GENERAL";
+export type StoreSector =
+  | "PHARMACY"
+  | "GROCERY"
+  | "LIQUOR"
+  | "CAFE"
+  | "CLOTHING"
+  | "STATIONERY"
+  | "GENERAL";
 export type MemberRole = "OWNER" | "MANAGER" | "CASHIER" | "INVENTORY" | "ACCOUNTANT";
 export type PaymentMethod = "CASH" | "QR_DIGITAL" | "CREDIT_UDHARO" | "SPLIT";
+export type PriceTier = "RETAIL" | "WHOLESALE";
 
 export interface StoreSummary {
   storeId: string;
@@ -17,6 +25,10 @@ export interface StoreSummary {
   taxDisclaimer: string;
   qrMerchantCode?: string;
   qrProviderLabel?: string;
+  bankName?: string;
+  bankAccountName?: string;
+  bankAccountNumber?: string;
+  qrAutoFillRemarks?: boolean;
   receiptFooter?: string;
 }
 
@@ -35,9 +47,11 @@ export interface ProductItem {
   category: string;
   costPrice?: string;
   sellingPrice: string;
+  wholesalePrice?: string | null;
   mrp: string | null;
   baseUnit: string;
   packSize: number;
+  variant?: string;
   lowStockThreshold: string;
   totalStock: string;
   isMenuItem: boolean;
@@ -238,6 +252,10 @@ export interface StoreSettingsResponse {
     taxDisclaimer: string;
     qrMerchantCode: string;
     qrProviderLabel: string;
+    bankName?: string;
+    bankAccountName?: string;
+    bankAccountNumber?: string;
+    qrAutoFillRemarks?: boolean;
     receiptFooter: string;
   };
   role: MemberRole;

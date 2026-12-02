@@ -16,7 +16,7 @@ const EnvSchema = z.object({
     .string()
     .min(16)
     .default("dev-only-refresh-secret-key-pasalos-2026"),
-  JWT_ACCESS_EXPIRES_IN: z.string().default("30m"),
+  JWT_ACCESS_EXPIRES_IN: z.string().default("12h"),
   JWT_REFRESH_EXPIRES_IN: z.string().default("14d"),
   CORS_ORIGIN: z.string().default("http://localhost:3000"),
   OPEN_FOOD_FACTS_TIMEOUT_MS: z.coerce.number().int().min(300).max(3000).default(1200),

@@ -15,6 +15,8 @@ import type { AuthSession, StoreSector } from "@/lib/types";
 const SECTORS: Array<{ value: StoreSector; title: string; subtitle: string }> = [
   { value: "PHARMACY", title: "Pharmacy & Medical", subtitle: "FEFO batch deduction & expiry alerts" },
   { value: "GROCERY", title: "Kirana & Mini-Mart", subtitle: "Fast barcode scans & unit pricing" },
+  { value: "CLOTHING", title: "Clothing & Wholesale", subtitle: "Size/color lots, pack sets & wholesale tiers" },
+  { value: "STATIONERY", title: "Stationery & Books", subtitle: "Box/dozen retail & school supply wholesale" },
   { value: "LIQUOR", title: "Beverages & Liquor", subtitle: "Bottle/case stock & supplier khata" },
   { value: "CAFE", title: "Cafe & Restaurant", subtitle: "Open table tabs & kitchen quick-grid" },
   { value: "GENERAL", title: "General Retail", subtitle: "Flexible retail inventory & ledger" },

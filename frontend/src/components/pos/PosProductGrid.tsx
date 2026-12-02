@@ -6,10 +6,11 @@
 import { Barcode, Search } from "lucide-react";
 import type { RefObject } from "react";
 import { ProductThumb } from "@/components/ui/CodeGraphics";
-import type { ProductItem, StoreSector } from "@/lib/types";
+import type { PriceTier, ProductItem, StoreSector } from "@/lib/types";
 
 export function PosProductGrid({
   sector,
+  priceTier = "RETAIL",
   products,
   query,
   barcodeInput,
@@ -21,6 +22,7 @@ export function PosProductGrid({
   onSelectProduct,
 }: {
   sector: StoreSector | undefined;
+  priceTier?: PriceTier;
   products: ProductItem[];
   query: string;
   barcodeInput: string;
@@ -40,6 +42,7 @@ export function PosProductGrid({
       p.name.toLowerCase().includes(q) ||
       p.sku.toLowerCase().includes(q) ||
       (p.barcode?.toLowerCase().includes(q) ?? false) ||
+      (p.variant?.toLowerCase().includes(q) ?? false) ||
       p.genericComposition.toLowerCase().includes(q)
     );
   });
@@ -99,6 +102,10 @@ export function PosProductGrid({
                       <div className="mt-0.5 truncate text-[11px] font-medium text-teal-700">
                         {p.genericComposition}
                       </div>
+                    ) : p.variant ? (
+                      <div className="mt-0.5 truncate text-[11px] font-medium text-teal-700">
+                        {p.variant}
+                      </div>
                     ) : p.manufacturer ? (
                       <div className="mt-0.5 truncate text-[11px] text-slate-400">
                         {p.manufacturer}
@@ -108,7 +115,10 @@ export function PosProductGrid({
                 </div>
                 <div className="mt-3 flex items-end justify-between border-t border-slate-100 pt-2">
                   <span className="text-xs font-semibold tabular-nums text-slate-900">
-                    NPR {Number(p.sellingPrice).toFixed(0)}
+                    NPR {Number(priceTier === "WHOLESALE" && p.wholesalePrice ? p.wholesalePrice : p.sellingPrice).toFixed(0)}
+                    {priceTier === "WHOLESALE" && p.wholesalePrice && (
+                      <span className="ml-1 text-[10px] font-medium text-teal-700">WS</span>
+                    )}
                   </span>
                   <span
                     className={`text-[11px] font-medium ${

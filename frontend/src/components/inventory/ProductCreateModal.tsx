@@ -7,7 +7,7 @@
  */
 import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { useState } from "react";
-import { ProductThumb } from "@/components/ui/CodeGraphics";
+import { ProductAdvancedFields } from "@/components/inventory/ProductAdvancedFields";
 import { useToast } from "@/components/ui/ToastProvider";
 import { apiFetch, broadcastStoreChange } from "@/lib/api-client";
 import type { ProductItem, StoreSector } from "@/lib/types";
@@ -35,6 +35,8 @@ export function ProductCreateModal({
   const [totalStock, setTotalStock] = useState(editingProduct?.totalStock ?? "10");
   const [addStockQty, setAddStockQty] = useState("0");
   const [costPrice, setCostPrice] = useState(editingProduct?.costPrice ?? "0");
+  const [wholesalePrice, setWholesalePrice] = useState(editingProduct?.wholesalePrice ?? "");
+  const [variant, setVariant] = useState(editingProduct?.variant ?? "");
   const [baseUnit, setBaseUnit] = useState(
     editingProduct?.baseUnit ?? (sector === "PHARMACY" ? "strip" : "pcs"),
   );
@@ -54,7 +56,10 @@ export function ProductCreateModal({
   const [isMenuItem, setIsMenuItem] = useState(
     editingProduct ? editingProduct.isMenuItem : sector === "CAFE",
   );
-  const [showAdvanced, setShowAdvanced] = useState(isEdit || sector === "PHARMACY");
+  const isWholesaleSector = sector === "CLOTHING" || sector === "STATIONERY";
+  const [showAdvanced, setShowAdvanced] = useState(
+    isEdit || sector === "PHARMACY" || isWholesaleSector,
+  );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -78,6 +83,8 @@ export function ProductCreateModal({
         packSize: Math.max(1, Number.parseInt(packSize || "1", 10) || 1),
         costPrice: costPrice || "0",
         sellingPrice,
+        wholesalePrice: wholesalePrice.trim() || null,
+        variant: variant.trim(),
         totalStock: finalStock.toFixed(2),
         lowStockThreshold: lowThreshold || "5",
         isMenuItem,
@@ -218,70 +225,39 @@ export function ProductCreateModal({
           </button>
 
           {showAdvanced && (
-            <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
-              <div className="flex items-center gap-3">
-                <ProductThumb imageUrl={imageUrl} name={name || "Preview"} size="md" />
-                <div className="min-w-0 flex-1">
-                  <label className="mb-1 block font-medium text-slate-700">Image URL (Optional)</label>
-                  <input
-                    value={imageUrl}
-                    onChange={(e) => setImageUrl(e.target.value)}
-                    placeholder="https://... (external link saves storage)"
-                    className={FIELD_CLS}
-                  />
-                </div>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block font-medium text-slate-700">Cost Price (NPR)</label>
-                  <input type="number" step="0.01" value={costPrice} onChange={(e) => setCostPrice(e.target.value)} className={`${FIELD_CLS} font-mono tabular-nums`} />
-                </div>
-                <div>
-                  <label className="mb-1 block font-medium text-slate-700">SKU (Auto if blank)</label>
-                  <input value={sku} onChange={(e) => setSku(e.target.value)} placeholder="Auto-generated" className={`${FIELD_CLS} font-mono`} />
-                </div>
-                <div>
-                  <label className="mb-1 block font-medium text-slate-700">Category</label>
-                  <input value={category} onChange={(e) => setCategory(e.target.value)} className={FIELD_CLS} />
-                </div>
-                <div>
-                  <label className="mb-1 block font-medium text-slate-700">Manufacturer / Brand</label>
-                  <input value={manufacturer} onChange={(e) => setManufacturer(e.target.value)} className={FIELD_CLS} />
-                </div>
-                <div>
-                  <label className="mb-1 block font-medium text-slate-700">Low Stock Alert At</label>
-                  <input type="number" step="0.01" value={lowThreshold} onChange={(e) => setLowThreshold(e.target.value)} className={`${FIELD_CLS} font-mono`} />
-                </div>
-                <div>
-                  <label className="mb-1 block font-medium text-slate-700">Units per Pack</label>
-                  <input type="number" min="1" step="1" value={packSize} onChange={(e) => setPackSize(e.target.value)} className={FIELD_CLS} />
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="mb-1 block font-medium text-slate-700">Rack / Shelf</label>
-                  <input value={rackLocation} onChange={(e) => setRackLocation(e.target.value)} placeholder="Aisle 2 / Shelf B" className={FIELD_CLS} />
-                </div>
-              </div>
-
-              {sector === "PHARMACY" && (
-                <div className="space-y-2 border-t border-slate-200 pt-2.5">
-                  <input value={genericComposition} onChange={(e) => setGenericComposition(e.target.value)} placeholder="Generic Composition (e.g. Paracetamol 500mg)" className={FIELD_CLS} />
-                  {!isEdit && (
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <input value={initialBatchNumber} onChange={(e) => setInitialBatchNumber(e.target.value)} placeholder="Batch # (Optional)" className={`${FIELD_CLS} font-mono`} />
-                      <input type="date" value={initialExpiryDate} onChange={(e) => setInitialExpiryDate(e.target.value)} className={FIELD_CLS} />
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {sector === "CAFE" && (
-                <label className="flex items-center gap-2 text-slate-700">
-                  <input type="checkbox" checked={isMenuItem} onChange={(e) => setIsMenuItem(e.target.checked)} className="accent-teal-700" />
-                  Show on Quick-Tap Cafe / Kitchen POS Grid
-                </label>
-              )}
-            </div>
+            <ProductAdvancedFields
+              sector={sector}
+              isEdit={isEdit}
+              name={name}
+              imageUrl={imageUrl}
+              setImageUrl={setImageUrl}
+              wholesalePrice={wholesalePrice}
+              setWholesalePrice={setWholesalePrice}
+              variant={variant}
+              setVariant={setVariant}
+              costPrice={costPrice}
+              setCostPrice={setCostPrice}
+              sku={sku}
+              setSku={setSku}
+              category={category}
+              setCategory={setCategory}
+              manufacturer={manufacturer}
+              setManufacturer={setManufacturer}
+              lowThreshold={lowThreshold}
+              setLowThreshold={setLowThreshold}
+              packSize={packSize}
+              setPackSize={setPackSize}
+              rackLocation={rackLocation}
+              setRackLocation={setRackLocation}
+              genericComposition={genericComposition}
+              setGenericComposition={setGenericComposition}
+              initialBatchNumber={initialBatchNumber}
+              setInitialBatchNumber={setInitialBatchNumber}
+              initialExpiryDate={initialExpiryDate}
+              setInitialExpiryDate={setInitialExpiryDate}
+              isMenuItem={isMenuItem}
+              setIsMenuItem={setIsMenuItem}
+            />
           )}
 
           {error && <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-rose-700">{error}</div>}

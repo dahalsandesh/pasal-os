@@ -15,11 +15,12 @@ import { PosProductGrid } from "@/components/pos/PosProductGrid";
 import { useToast } from "@/components/ui/ToastProvider";
 import { usePosKeyboard } from "@/hooks/usePosKeyboard";
 import { apiFetch, broadcastStoreChange, getActiveStore, loadStoredSession } from "@/lib/api-client";
-import { calculateCartTotals, type CartLineDraft } from "@/lib/print-slip";
+import { buildLiveCartSnapshot, switchCartPriceTier, type CartLineDraft } from "@/lib/print-slip";
 import type {
   BarcodeLookupResponse,
   CustomerItem,
   PaymentMethod,
+  PriceTier,
   ProductItem,
   SaleRecord,
   SseScanEvent,
@@ -37,6 +38,7 @@ export default function PosPage() {
   const [query, setQuery] = useState("");
   const [barcodeInput, setBarcodeInput] = useState("");
   const [cart, setCart] = useState<CartLineDraft[]>([]);
+  const [priceTier, setPriceTier] = useState<PriceTier>("RETAIL");
   const [unknownLookup, setUnknownLookup] = useState<BarcodeLookupResponse | null>(null);
   const [restockProductId, setRestockProductId] = useState<string | null>(null);
   const [completedSale, setCompletedSale] = useState<SaleRecord | null>(null);
@@ -102,13 +104,18 @@ export default function PosPage() {
       return [...prev, {
         productId: product.id,
         name: product.name,
-        sellingPrice: Number.parseFloat(product.sellingPrice),
+        retailPrice: Number.parseFloat(product.sellingPrice),
+        wholesalePrice: product.wholesalePrice ? Number.parseFloat(product.wholesalePrice) : null,
+        sellingPrice: Number.parseFloat(
+          priceTier === "WHOLESALE" && product.wholesalePrice ? product.wholesalePrice : product.sellingPrice,
+        ),
         quantity: 1,
         baseUnit: product.baseUnit,
         packSize: product.packSize,
+        variant: product.variant,
       }];
     });
-  }, [canManage, notify]);
+  }, [canManage, notify, priceTier]);
 
   const handleBarcodeLookup = useCallback(async (code: string) => {
     const clean = code.trim();
@@ -155,7 +162,7 @@ export default function PosPage() {
     try {
       const sale = await apiFetch<SaleRecord>("/sales/checkout/", {
         method: "POST",
-        body: JSON.stringify({ items: cart.map((c) => ({ productId: c.productId, quantity: c.quantity })), ...payment, source: "WEB_POS" }),
+        body: JSON.stringify({ items: cart.map((c) => ({ productId: c.productId, quantity: c.quantity })), ...payment, priceTier, source: "WEB_POS" }),
       });
       setCart([]);
       setCompletedSale(sale);
@@ -167,17 +174,10 @@ export default function PosPage() {
     }
   };
 
-  const cartSnapshot = useMemo(() => {
-    const totals = calculateCartTotals(cart, 0);
-    return {
-      items: cart.map((c) => ({ productId: c.productId, name: c.name, quantity: c.quantity, sellingPrice: c.sellingPrice, baseUnit: c.baseUnit })),
-      discount: 0,
-      subtotal: Number(totals.subtotalDisplay),
-      total: Number(totals.totalDisplay),
-      paymentMethod: "CASH",
-      lastInvoiceNumber: completedSale?.invoiceNumber ?? null,
-    };
-  }, [cart, completedSale?.invoiceNumber]);
+  const cartSnapshot = useMemo(
+    () => buildLiveCartSnapshot(cart, completedSale?.invoiceNumber ?? null),
+    [cart, completedSale?.invoiceNumber],
+  );
 
   return (
     <AppShell onStoreChanged={(next) => { setStore(next); setCart([]); void loadPosData(next); }}>
@@ -229,6 +229,7 @@ export default function PosPage() {
               <div className="lg:col-span-7">
                 <PosProductGrid
                   sector={store?.sector}
+                  priceTier={priceTier}
                   products={products}
                   query={query}
                   barcodeInput={barcodeInput}
@@ -245,6 +246,11 @@ export default function PosPage() {
                   store={store}
                   lines={cart}
                   customers={customers}
+                  priceTier={priceTier}
+                  onChangePriceTier={(nextTier) => {
+                    setPriceTier(nextTier);
+                    setCart((prev) => switchCartPriceTier(prev, nextTier));
+                  }}
                   remoteTrigger={remoteTrigger}
                   onChangeQty={(productId, delta) =>
                     setCart((prev) =>

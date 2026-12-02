@@ -4,13 +4,14 @@
  * Dynamic Store Settings, Payment QR setup, R2 storage policy readout, and
  * staff onboarding modal guarded cleanly for Store Owners.
  */
-import { HardDrive, QrCode, Settings, UserPlus, X } from "lucide-react";
+import { HardDrive, QrCode, Settings, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { StoreTeamSection } from "@/components/layout/StoreTeamSection";
 import { QrCodeGraphic } from "@/components/ui/CodeGraphics";
 import { useToast } from "@/components/ui/ToastProvider";
 import { apiFetch, loadStoredSession, saveStoredSession } from "@/lib/api-client";
 import { buildDynamicPaymentQrPayload } from "@/lib/qr-barcode";
-import type { MemberRole, StoreSector, StoreSettingsResponse, StoreSummary } from "@/lib/types";
+import type { StoreSector, StoreSettingsResponse, StoreSummary } from "@/lib/types";
 
 const INPUT_CLS =
   "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 outline-none focus:border-teal-600 focus:ring-1 focus:ring-teal-600";
@@ -37,13 +38,15 @@ export function StoreSettingsModal({
     activeStore.qrProviderLabel || "Fonepay / NepalQR",
   );
   const [qrMerchantCode, setQrMerchantCode] = useState(activeStore.qrMerchantCode || "");
+  const [bankName, setBankName] = useState(activeStore.bankName || "");
+  const [bankAccountName, setBankAccountName] = useState(activeStore.bankAccountName || "");
+  const [bankAccountNumber, setBankAccountNumber] = useState(activeStore.bankAccountNumber || "");
+  const [qrAutoFillRemarks, setQrAutoFillRemarks] = useState(
+    activeStore.qrAutoFillRemarks ?? true,
+  );
   const [receiptFooter, setReceiptFooter] = useState(
     activeStore.receiptFooter || "Thank you for visiting!",
   );
-  const [staffEmail, setStaffEmail] = useState("");
-  const [staffName, setStaffName] = useState("");
-  const [staffPassword, setStaffPassword] = useState("");
-  const [staffRole, setStaffRole] = useState<MemberRole>("CASHIER");
   const [saving, setSaving] = useState(false);
 
   const loadSettings = useCallback(async () => {
@@ -59,6 +62,10 @@ export function StoreSettingsModal({
       setUseBsDates(res.store.useBsDates);
       setQrProviderLabel(res.store.qrProviderLabel || "Fonepay / NepalQR");
       setQrMerchantCode(res.store.qrMerchantCode || "");
+      setBankName(res.store.bankName || "");
+      setBankAccountName(res.store.bankAccountName || "");
+      setBankAccountNumber(res.store.bankAccountNumber || "");
+      setQrAutoFillRemarks(res.store.qrAutoFillRemarks ?? true);
       setReceiptFooter(res.store.receiptFooter || "");
     } catch (err) {
       notify("error", "Settings unavailable", err instanceof Error ? err.message : undefined);
@@ -85,6 +92,10 @@ export function StoreSettingsModal({
           useBsDates,
           qrProviderLabel: qrProviderLabel.trim() || "Fonepay / NepalQR",
           qrMerchantCode: qrMerchantCode.trim(),
+          bankName: bankName.trim(),
+          bankAccountName: bankAccountName.trim(),
+          bankAccountNumber: bankAccountNumber.trim(),
+          qrAutoFillRemarks,
           receiptFooter: receiptFooter.trim(),
         }),
       });
@@ -99,6 +110,10 @@ export function StoreSettingsModal({
         taxDisclaimer: res.store.taxDisclaimer,
         qrMerchantCode: res.store.qrMerchantCode,
         qrProviderLabel: res.store.qrProviderLabel,
+        bankName: res.store.bankName,
+        bankAccountName: res.store.bankAccountName,
+        bankAccountNumber: res.store.bankAccountNumber,
+        qrAutoFillRemarks: res.store.qrAutoFillRemarks,
         receiptFooter: res.store.receiptFooter,
       };
       if (session) {
@@ -116,32 +131,12 @@ export function StoreSettingsModal({
     }
   };
 
-  const handleAddStaff = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      await apiFetch("/store/members/", {
-        method: "POST",
-        body: JSON.stringify({
-          email: staffEmail.trim(),
-          name: staffName.trim(),
-          password: staffPassword,
-          role: staffRole,
-        }),
-      });
-      notify("success", "Staff member added", `${staffEmail.trim()} (${staffRole})`);
-      setStaffEmail("");
-      setStaffName("");
-      setStaffPassword("");
-      void loadSettings();
-    } catch (err) {
-      notify("error", "Could not add staff", err instanceof Error ? err.message : undefined);
-    }
-  };
-
   const previewQr = buildDynamicPaymentQrPayload({
     storeName: name,
     merchantCode: qrMerchantCode,
     providerLabel: qrProviderLabel,
+    bankAccountNumber,
+    autoFillRemarks: qrAutoFillRemarks,
     amountNpr: 100,
     reference: "PREVIEW",
   });
@@ -168,9 +163,11 @@ export function StoreSettingsModal({
             <div>
               <label className="mb-1 block font-medium text-slate-700">Business Sector</label>
               <select value={sector} onChange={(e) => setSector(e.target.value as StoreSector)} className={INPUT_CLS}>
-                <option value="GENERAL">General Store</option>
-                <option value="PHARMACY">Pharmacy / Medical</option>
+                <option value="GENERAL">General Retail</option>
                 <option value="GROCERY">Kirana / Grocery</option>
+                <option value="PHARMACY">Pharmacy / Medical</option>
+                <option value="CLOTHING">Clothing &amp; Wholesale</option>
+                <option value="STATIONERY">Stationery &amp; Books</option>
                 <option value="CAFE">Cafe / Kitchen</option>
                 <option value="LIQUOR">Liquor Store</option>
               </select>
@@ -194,18 +191,29 @@ export function StoreSettingsModal({
           </div>
 
           <div className="grid gap-4 rounded-xl border border-teal-200 bg-teal-50/40 p-4 sm:grid-cols-12">
-            <div className="space-y-2.5 sm:col-span-8">
+            <div className="space-y-2 sm:col-span-8">
               <div className="flex items-center gap-1.5 font-semibold text-teal-900">
                 <QrCode className="h-4 w-4 text-teal-700" />
-                Dynamic Counter Payment QR
+                Dynamic Bank &amp; Fonepay / NepalQR Setup
               </div>
-              <input value={qrProviderLabel} onChange={(e) => setQrProviderLabel(e.target.value)} placeholder="Fonepay / NepalQR / eSewa" className={INPUT_CLS} />
-              <input value={qrMerchantCode} onChange={(e) => setQrMerchantCode(e.target.value)} placeholder="Merchant Code or Base QR ID (e.g. NPQR:PASAL-KTM)" className={`${INPUT_CLS} font-mono`} />
+              <div className="grid gap-2 sm:grid-cols-2">
+                <input value={qrProviderLabel} onChange={(e) => setQrProviderLabel(e.target.value)} placeholder="Channel (Fonepay / NepalPay)" className={INPUT_CLS} />
+                <input value={bankName} onChange={(e) => setBankName(e.target.value)} placeholder="Bank / Wallet (e.g. Nabil Bank)" className={INPUT_CLS} />
+                <input value={bankAccountName} onChange={(e) => setBankAccountName(e.target.value)} placeholder="Account Holder Name" className={INPUT_CLS} />
+                <input value={bankAccountNumber} onChange={(e) => setBankAccountNumber(e.target.value)} placeholder="Account No / Wallet ID" className={`${INPUT_CLS} font-mono`} />
+              </div>
+              <input value={qrMerchantCode} onChange={(e) => setQrMerchantCode(e.target.value)} placeholder="Paste official Fonepay/NepalPay EMVCo QR string (000201...) or scan from Mobile App" className={`${INPUT_CLS} font-mono`} />
               <input value={receiptFooter} onChange={(e) => setReceiptFooter(e.target.value)} placeholder="Thermal Slip Footer Message" className={INPUT_CLS} />
-              <label className="flex items-center gap-2 text-slate-700">
-                <input type="checkbox" checked={useBsDates} onChange={(e) => setUseBsDates(e.target.checked)} className="accent-teal-700" />
-                Print Bikram Sambat (BS) date on receipts
-              </label>
+              <div className="flex flex-wrap gap-4">
+                <label className="flex items-center gap-1.5 text-slate-700">
+                  <input type="checkbox" checked={qrAutoFillRemarks} onChange={(e) => setQrAutoFillRemarks(e.target.checked)} className="accent-teal-700" />
+                  Auto-fill bill # in QR remarks
+                </label>
+                <label className="flex items-center gap-1.5 text-slate-700">
+                  <input type="checkbox" checked={useBsDates} onChange={(e) => setUseBsDates(e.target.checked)} className="accent-teal-700" />
+                  Print BS date
+                </label>
+              </div>
             </div>
             <div className="flex flex-col items-center justify-center rounded-xl border border-teal-200 bg-white p-3 sm:col-span-4">
               <QrCodeGraphic value={previewQr} size={104} label="Store Sample QR" />
@@ -229,41 +237,7 @@ export function StoreSettingsModal({
           </div>
         </form>
 
-        <div className="mt-6 border-t border-slate-200 pt-5 text-xs">
-          <div className="mb-3 flex items-center gap-1.5 font-semibold text-slate-900">
-            <UserPlus className="h-4 w-4 text-teal-700" />
-            Store Team ({data?.members.length ?? 0})
-          </div>
-          {data?.members && data.members.length > 0 && (
-            <div className="mb-3 flex flex-wrap gap-2">
-              {data.members.map((m) => (
-                <span
-                  key={m.id}
-                  className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] text-slate-700"
-                >
-                  {m.user.name} <span className="font-semibold text-teal-700">({m.role})</span>
-                </span>
-              ))}
-            </div>
-          )}
-          <form onSubmit={handleAddStaff} className="grid gap-2 sm:grid-cols-4">
-            <input required type="email" value={staffEmail} onChange={(e) => setStaffEmail(e.target.value)} placeholder="Staff email" className={INPUT_CLS} />
-            <input required value={staffName} onChange={(e) => setStaffName(e.target.value)} placeholder="Name" className={INPUT_CLS} />
-            <input required type="password" minLength={6} value={staffPassword} onChange={(e) => setStaffPassword(e.target.value)} placeholder="Password" className={INPUT_CLS} />
-            <div className="flex gap-1.5">
-              <select value={staffRole} onChange={(e) => setStaffRole(e.target.value as MemberRole)} className={INPUT_CLS}>
-                <option value="CASHIER">Cashier (POS &amp; Shifts)</option>
-                <option value="INVENTORY">Inventory (Stock &amp; Batches)</option>
-                <option value="ACCOUNTANT">Accountant (Reports &amp; Audit)</option>
-                <option value="MANAGER">Manager (Full Ops)</option>
-                <option value="OWNER">Owner</option>
-              </select>
-              <button type="submit" className="shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-2 font-semibold text-slate-800 hover:bg-slate-50">
-                Add
-              </button>
-            </div>
-          </form>
-        </div>
+        <StoreTeamSection members={data?.members ?? []} onAdded={() => void loadSettings()} />
       </div>
     </div>
   );

@@ -2,7 +2,7 @@ name: CI Suite
 
 on:
   push:
-    branches: [develop, main]
+    branches: [develop]
     paths-ignore: ['docs/**', '*.md']
   pull_request:
     branches: [main]
@@ -29,8 +29,8 @@ jobs:
       - name: Verify governance files and detect changed modules
         id: check
         env:
-          PR_BASE: ${{ github.base_ref }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
         run: |
           test -f AGENTS.md
           test -f CONTRIBUTING.md
@@ -38,17 +38,21 @@ jobs:
           test -f docs/ENGINEERING_STANDARDS.md
           test -f .github/PULL_REQUEST_TEMPLATE.md
 
-          if [ -z "$PR_BASE_SHA" ] || [ "$PR_BASE" = "main" ]; then
-            test -f backend/package.json && echo "backend=true" >> "$GITHUB_OUTPUT" || echo "backend=false" >> "$GITHUB_OUTPUT"
-            test -f frontend/package.json && echo "frontend=true" >> "$GITHUB_OUTPUT" || echo "frontend=false" >> "$GITHUB_OUTPUT"
-            test -f mobile/gradlew && echo "mobile=true" >> "$GITHUB_OUTPUT" || echo "mobile=false" >> "$GITHUB_OUTPUT"
-            test -f docker-compose.yml && echo "docker=true" >> "$GITHUB_OUTPUT" || echo "docker=false" >> "$GITHUB_OUTPUT"
-            exit 0
+          BASE_REF="${PR_BASE_SHA:-$BEFORE_SHA}"
+          if [ -z "$BASE_REF" ] || [ "$BASE_REF" = "0000000000000000000000000000000000000000" ]; then
+            BASE_REF="HEAD~1"
           fi
 
-          CHANGED=$(git diff --name-only "$PR_BASE_SHA"...HEAD)
+          CHANGED=$(git diff --name-only "$BASE_REF"...HEAD 2>/dev/null || git diff --name-only HEAD~1..HEAD || echo "")
+          if [ -z "$CHANGED" ]; then
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+            echo "frontend=true" >> "$GITHUB_OUTPUT"
+            echo "mobile=true" >> "$GITHUB_OUTPUT"
+            echo "docker=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if echo "$CHANGED" | grep -qE '^(\.github/|backend/)'; then echo "backend=true" >> "$GITHUB_OUTPUT"; else echo "backend=false" >> "$GITHUB_OUTPUT"; fi
-          if echo "$CHANGED" | grep -qE '^(\.github/|frontend/|wrangler\.toml)'; then echo "frontend=true" >> "$GITHUB_OUTPUT"; else echo "frontend=false" >> "$GITHUB_OUTPUT"; fi
+          if echo "$CHANGED" | grep -qE '^(\.github/|frontend/|wrangler\.toml|package\.json)'; then echo "frontend=true" >> "$GITHUB_OUTPUT"; else echo "frontend=false" >> "$GITHUB_OUTPUT"; fi
           if echo "$CHANGED" | grep -qE '^(\.github/|mobile/)'; then echo "mobile=true" >> "$GITHUB_OUTPUT"; else echo "mobile=false" >> "$GITHUB_OUTPUT"; fi
           if echo "$CHANGED" | grep -qE '^(\.github/|docker-compose\.yml|infra/|backend/Dockerfile|frontend/Dockerfile)'; then echo "docker=true" >> "$GITHUB_OUTPUT"; else echo "docker=false" >> "$GITHUB_OUTPUT"; fi
 

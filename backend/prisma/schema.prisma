@@ -12,6 +12,8 @@ enum StoreSector {
   GROCERY
   LIQUOR
   CAFE
+  CLOTHING
+  STATIONERY
   GENERAL
 }
 
@@ -87,9 +89,13 @@ model Store {
   panNumber       String              @default("")
   vatEnabled      Boolean             @default(false)
   taxDisclaimer   String              @default("Estimate / Internal Sales Memo — Not a VAT Tax Invoice")
-  qrMerchantCode  String              @default("")
-  qrProviderLabel String              @default("Fonepay / NepalQR")
-  receiptFooter   String              @default("Thank you for shopping with us!")
+  qrMerchantCode    String              @default("")
+  qrProviderLabel   String              @default("Fonepay / NepalQR")
+  bankName          String              @default("")
+  bankAccountName   String              @default("")
+  bankAccountNumber String              @default("")
+  qrAutoFillRemarks Boolean             @default(true)
+  receiptFooter     String              @default("Thank you for shopping with us!")
   nextInvoiceSeq  Int                 @default(1)
   createdAt       DateTime            @default(now())
 
@@ -160,9 +166,11 @@ model Product {
   category           String          @default("")
   costPrice          Decimal         @default(0) @db.Decimal(12, 2)
   sellingPrice       Decimal         @default(0) @db.Decimal(12, 2)
+  wholesalePrice     Decimal?        @db.Decimal(12, 2)
   mrp                Decimal?        @db.Decimal(12, 2)
   baseUnit           String          @default("pcs")
   packSize           Int             @default(1)
+  variant            String          @default("")
   lowStockThreshold  Decimal         @default(5) @db.Decimal(12, 2)
   totalStock         Decimal         @default(0) @db.Decimal(12, 2)
   isMenuItem         Boolean         @default(false)

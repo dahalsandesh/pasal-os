@@ -39,9 +39,12 @@ import com.pasalos.app.ui.components.CameraScannerViewport
 import com.pasalos.app.ui.components.CatalogPickerDialog
 import com.pasalos.app.ui.components.CheckoutBottomPanel
 import com.pasalos.app.ui.components.KhataAndTodayPanel
+import com.pasalos.app.ui.components.MobilePaymentQrDialog
+import com.pasalos.app.ui.components.MobileReceiptDialog
 import com.pasalos.app.ui.components.ReceiptShareDialog
 import com.pasalos.app.ui.components.ReticleOverlay
 import com.pasalos.app.ui.components.StockInModalDialog
+import com.pasalos.app.ui.components.StoreQrSetupDialog
 import com.pasalos.app.ui.components.WebBridgeBottomPanel
 import com.pasalos.app.ui.theme.AmberPulse
 import com.pasalos.app.ui.theme.BorderSlate
@@ -67,7 +70,12 @@ fun ScannerWorkspaceScreen(
   state: PasalOsUiState,
   viewModel: MainViewModel,
 ) {
-  val isModalOpen = state.pendingStockInLookup != null || state.showCatalogSheet || state.lastSaleShareText != null
+  val isModalOpen = state.pendingStockInLookup != null ||
+    state.showCatalogSheet ||
+    state.lastSaleShareText != null ||
+    state.pendingQrPaymentMethod != null ||
+    state.showReceiptDialog ||
+    state.showQrSetupDialog
   val storeName = state.activeStore?.storeName ?: "PasalOS"
   val isPharmacy = state.activeStore?.sector == "PHARMACY"
   val isFastWebMode = state.appProfile == MobileAppProfile.FAST_WEB_SCAN
@@ -229,6 +237,21 @@ fun ScannerWorkspaceScreen(
           horizontalAlignment = Alignment.CenterHorizontally,
           verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
+          if (state.capturingStoreQr) {
+            Surface(
+              onClick = viewModel::cancelStoreQrCapture,
+              color = BrandTeal,
+              shape = RoundedCornerShape(10.dp),
+            ) {
+              Text(
+                "Scanning Shop Fonepay / Bank QR — Tap to Cancel",
+                color = Color.White,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+              )
+            }
+          }
           state.scanQualityHint?.let { hint ->
             Surface(color = OverlayDark, shape = RoundedCornerShape(10.dp)) {
               Text(hint, color = Color(0xFFFCD34D), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
@@ -250,13 +273,20 @@ fun ScannerWorkspaceScreen(
       when (state.workflowMode) {
         MobileWorkflowMode.CHECKOUT -> CheckoutBottomPanel(
           cart = state.cart,
+          priceTier = state.priceTier,
+          autoShowReceipt = state.autoShowReceipt,
+          hasLastReceipt = state.lastCompletedReceipt != null,
           customers = state.customers,
           selectedCustomerId = state.selectedCustomerId,
           busy = state.actionBusy,
+          onSetPriceTier = viewModel::setPriceTier,
+          onToggleAutoShowReceipt = viewModel::toggleAutoShowReceipt,
+          onOpenLastReceipt = viewModel::openLastReceipt,
+          onOpenQrSetup = viewModel::openQrSetupDialog,
           onSelectCustomer = viewModel::selectCheckoutCustomer,
           onOpenCatalog = { viewModel.setCatalogSheetVisible(true) },
           onChangeQty = viewModel::changeCartQty,
-          onCheckout = { method -> viewModel.completeMobileCheckout(method, state.selectedCustomerId) },
+          onCheckout = viewModel::requestCheckoutOrQr,
         )
         MobileWorkflowMode.WEB_BRIDGE -> WebBridgeBottomPanel(
           sessions = state.sessions,
@@ -301,6 +331,7 @@ fun ScannerWorkspaceScreen(
   if (state.showCatalogSheet) {
     CatalogPickerDialog(
       products = state.products,
+      priceTier = state.priceTier,
       isStockMode = state.workflowMode == MobileWorkflowMode.STOCK_IN,
       busy = state.actionBusy,
       onSelectForCart = { p -> viewModel.setCatalogSheetVisible(false); viewModel.addProductToCart(p) },
@@ -318,12 +349,45 @@ fun ScannerWorkspaceScreen(
       existingProducts = state.products,
       busy = state.actionBusy,
       onDismiss = viewModel::dismissStockInSheet,
-      onSubmitNewOrRestock = { name, sell, qty, cost, supId, batch, exp ->
-        viewModel.submitStockIn(lookup, name, sell, qty, cost, supId, batch, exp)
+      onSubmitNewOrRestock = { name, sell, qty, cost, supId, batch, exp, wholesale, variant ->
+        viewModel.submitStockIn(lookup, name, sell, qty, cost, supId, batch, exp, wholesale, variant)
       },
       onLinkExisting = { prod, addQty ->
         viewModel.linkBarcodeToExistingProduct(prod, lookup.barcode, addQty)
       },
+    )
+  }
+
+  if (state.pendingQrPaymentMethod != null && state.activeStore != null) {
+    MobilePaymentQrDialog(
+      store = state.activeStore,
+      cart = state.cart,
+      priceTier = state.priceTier,
+      busy = state.actionBusy,
+      onConfirmPaid = viewModel::confirmQrCheckout,
+      onOpenQrSetup = {
+        viewModel.dismissQrPaymentModal()
+        viewModel.openQrSetupDialog()
+      },
+      onDismiss = viewModel::dismissQrPaymentModal,
+    )
+  }
+
+  if (state.showReceiptDialog && state.lastCompletedReceipt != null) {
+    MobileReceiptDialog(
+      receipt = state.lastCompletedReceipt,
+      onDismiss = viewModel::dismissReceiptDialog,
+    )
+  }
+
+  if (state.showQrSetupDialog && state.activeStore != null) {
+    StoreQrSetupDialog(
+      store = state.activeStore,
+      scannedPayload = state.capturedStoreQrPayload,
+      busy = state.actionBusy,
+      onScanStandeeQr = viewModel::startStoreQrCapture,
+      onSave = viewModel::saveStoreQrSettings,
+      onDismiss = viewModel::dismissQrSetupDialog,
     )
   }
 

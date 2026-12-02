@@ -37,8 +37,8 @@ android {
     applicationId = "com.pasalos.app"
     minSdk = 26
     targetSdk = 35
-    versionCode = 2
-    versionName = "1.1.0"
+    versionCode = 3
+    versionName = "1.2.0"
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 
@@ -125,6 +125,7 @@ dependencies {
   implementation(libs.androidx.datastore.preferences)
   implementation(libs.kotlinx.serialization.json)
   implementation(libs.okhttp)
+  implementation(libs.zxing.core)
 
   testImplementation(libs.junit)
   testImplementation(libs.kotlinx.coroutines.test)

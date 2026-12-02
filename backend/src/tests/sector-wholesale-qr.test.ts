@@ -1,0 +1,132 @@
+/**
+ * Integration tests covering starter catalog seeding (Kirana + Clothing Wholesale),
+ * barcode linking via PATCH /products/:id/, mobile null Stock-In safety, WHOLESALE
+ * checkout tier enforcement, and structured bank QR store settings.
+ */
+import type { FastifyInstance } from "fastify";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { prisma } from "../lib/prisma.js";
+import { createTestApp, registerFixture, resetDatabase } from "./helpers.js";
+
+let app: FastifyInstance;
+
+beforeAll(async () => {
+  app = await createTestApp();
+});
+
+afterAll(async () => {
+  await app.close();
+  await prisma.$disconnect();
+});
+
+beforeEach(async () => {
+  await resetDatabase();
+});
+
+describe("Starter Onboarding, Barcode Link, Clothing Wholesale & Bank QR Settings", () => {
+  it("seeds starter catalog with unbarcoded items, links barcodes cleanly, and accepts null mobile stock-in fields", async () => {
+    const auth = await registerFixture(app, "starter@test.np", "New Shop", "GROCERY");
+
+    const seedRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/products/seed-starter/",
+      headers: auth.headers,
+    });
+    expect(seedRes.statusCode).toBe(200);
+    expect((seedRes.json() as { created: number }).created).toBeGreaterThanOrEqual(5);
+
+    const missingRes = await app.inject({
+      method: "GET",
+      url: "/api/v1/products/?filter=missing_barcode",
+      headers: auth.headers,
+    });
+    expect(missingRes.statusCode).toBe(200);
+    const unbarcoded = (missingRes.json() as { items: Array<{ id: string }> }).items;
+    expect(unbarcoded.length).toBeGreaterThan(0);
+
+    const linkRes = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/products/${unbarcoded[0]!.id}/`,
+      headers: auth.headers,
+      payload: { barcode: "8909998887771", totalStock: 75 },
+    });
+    expect(linkRes.statusCode).toBe(200);
+    expect((linkRes.json() as { barcode: string; totalStock: string }).barcode).toBe("8909998887771");
+    expect((linkRes.json() as { totalStock: string }).totalStock).toBe("75.00");
+
+    const quickRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/products/",
+      headers: auth.headers,
+      payload: { name: "Noodles AutoSku", barcode: "8905556667772", costPrice: 0, sellingPrice: 25, totalStock: 0 },
+    });
+    expect(quickRes.statusCode).toBe(201);
+    const quickProd = quickRes.json() as { id: string; sku: string };
+    expect(quickProd.sku.length).toBeGreaterThan(0);
+
+    const mobileStockIn = await app.inject({
+      method: "POST",
+      url: "/api/v1/stock-in/",
+      headers: auth.headers,
+      payload: {
+        supplierId: null,
+        referenceNo: null,
+        paidAmount: 0,
+        paymentMethod: "CREDIT_UDHARO",
+        items: [{ productId: quickProd.id, quantity: 12, unitCost: 18, batchNumber: null, expiryDate: null }],
+      },
+    });
+    expect(mobileStockIn.statusCode).toBe(201);
+
+    const refreshed = await prisma.product.findUniqueOrThrow({ where: { id: quickProd.id } });
+    expect(Number(refreshed.totalStock)).toBe(12);
+  });
+
+  it("supports CLOTHING wholesale starter, server-authoritative WHOLESALE tier, and bank QR config", async () => {
+    const auth = await registerFixture(app, "cloth@test.np", "New Road Apparel", "CLOTHING");
+
+    const seedRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/products/seed-starter/",
+      headers: auth.headers,
+    });
+    expect(seedRes.statusCode).toBe(200);
+    expect((seedRes.json() as { created: number }).created).toBeGreaterThanOrEqual(5);
+
+    const listRes = await app.inject({
+      method: "GET",
+      url: "/api/v1/products/",
+      headers: auth.headers,
+    });
+    const tee = (listRes.json() as { items: Array<{ id: string; sellingPrice: string; wholesalePrice: string }> }).items[0]!;
+    expect(Number(tee.wholesalePrice)).toBeLessThan(Number(tee.sellingPrice));
+
+    const wholesaleSale = await app.inject({
+      method: "POST",
+      url: "/api/v1/sales/checkout/",
+      headers: auth.headers,
+      payload: {
+        items: [{ productId: tee.id, quantity: 6 }],
+        paymentMethod: "CASH",
+        priceTier: "WHOLESALE",
+      },
+    });
+    expect(wholesaleSale.statusCode).toBe(201);
+    expect(Number(wholesaleSale.json().totalAmount)).toBeCloseTo(Number(tee.wholesalePrice) * 6, 2);
+
+    const bankPatch = await app.inject({
+      method: "PATCH",
+      url: "/api/v1/store/settings/",
+      headers: auth.headers,
+      payload: {
+        bankName: "Nabil Bank",
+        bankAccountName: "New Road Apparel Pvt Ltd",
+        bankAccountNumber: "0110017500123",
+        qrAutoFillRemarks: false,
+      },
+    });
+    expect(bankPatch.statusCode).toBe(200);
+    expect(bankPatch.json().store.bankName).toBe("Nabil Bank");
+    expect(bankPatch.json().store.qrAutoFillRemarks).toBe(false);
+  });
+});

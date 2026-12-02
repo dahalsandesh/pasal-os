@@ -1,10 +1,8 @@
-name: Render Backend Keep-Alive
+name: Render Backend Keep-Alive (Manual Trigger)
 
-# Render free tier sleeps after 15 minutes of inactivity.
-# Backup ping alongside Cloudflare Worker Cron Trigger (`*/10 * * * *`).
+# Automatic 10-minute pings run for free via Cloudflare Worker Cron Triggers (`wrangler.toml`),
+# preserving GitHub Actions free-tier minutes cleanly. Trigger manually here if needed.
 on:
-  schedule:
-    - cron: '*/10 * * * *'
   workflow_dispatch:
 
 jobs:
@@ -14,12 +12,8 @@ jobs:
     steps:
       - name: Ping RENDER_HEALTH_URL
         env:
-          RENDER_HEALTH_URL: ${{ vars.RENDER_HEALTH_URL }}
+          RENDER_HEALTH_URL: ${{ vars.RENDER_HEALTH_URL || 'https://pasal-os.onrender.com/health' }}
         run: |
-          if [ -z "$RENDER_HEALTH_URL" ]; then
-            echo "Notice: Repository variable RENDER_HEALTH_URL is not set yet. Set e.g. https://pasalos-api.onrender.com/health in GitHub Settings -> Variables -> Actions."
-            exit 0
-          fi
           echo "Pinging $RENDER_HEALTH_URL..."
           curl -fsSL --retry 2 --max-time 30 "$RENDER_HEALTH_URL"
           echo ""

@@ -1,5 +1,6 @@
 package com.pasalos.app.model
 
+import com.pasalos.app.util.EmvQrBuilder
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -67,5 +68,36 @@ class PasalOsDtoSerializationTest {
     val wsEnv = json.decodeFromString<WsIncomingEnvelopeDto>(wsRaw)
     assertEquals("cart_sync", wsEnv.type)
     assertEquals(50.0, wsEnv.cart?.total ?: 0.0, 0.01)
+  }
+
+  @Test
+  fun reencodesStaticEmvQrAndComputesWholesalePriceCorrectly() {
+    val staticQr = "00020101021126220007FONEPAY010712345675204599953035245802NP5909PasalTest6009Kathmandu6304ABCD"
+    val dynamicWithRemarks = EmvQrBuilder.buildDynamicQrPayload(
+      storeName = "PasalTest",
+      merchantCode = staticQr,
+      autoFillRemarks = true,
+      amountNpr = 450.5,
+      reference = "INV-12",
+    )
+    assertTrue(dynamicWithRemarks.startsWith("000201010212"))
+    assertTrue(dynamicWithRemarks.contains("26220007FONEPAY01071234567"))
+    assertTrue(dynamicWithRemarks.contains("5406450.50"))
+    assertTrue(dynamicWithRemarks.contains("62100506INV-12"))
+    val expectedCrc = EmvQrBuilder.crc16Ccitt(dynamicWithRemarks.dropLast(4))
+    assertEquals(expectedCrc, dynamicWithRemarks.takeLast(4))
+
+    val dynamicBlankRemarks = EmvQrBuilder.buildDynamicQrPayload(
+      storeName = "PasalTest",
+      merchantCode = staticQr,
+      autoFillRemarks = false,
+      amountNpr = 100.0,
+      reference = "INV-12",
+    )
+    assertFalse(dynamicBlankRemarks.contains("INV-12"))
+
+    val cloth = ProductDto(id = "p2", sku = "CL-1", name = "Kurta Set", sellingPrice = "1200.00", wholesalePrice = "850.00")
+    assertEquals(850.0, cloth.unitPriceFor("WHOLESALE"), 0.01)
+    assertEquals(1200.0, cloth.unitPriceFor("RETAIL"), 0.01)
   }
 }

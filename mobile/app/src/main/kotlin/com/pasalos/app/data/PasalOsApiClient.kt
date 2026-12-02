@@ -20,9 +20,14 @@ import com.pasalos.app.model.ScanSessionListResponseDto
 import com.pasalos.app.model.SettleUdharoRequestDto
 import com.pasalos.app.model.StarterSeedResponseDto
 import com.pasalos.app.model.StockInRequestDto
+import com.pasalos.app.model.StoreRawDto
+import com.pasalos.app.model.StoreSettingsEnvelopeDto
+import com.pasalos.app.model.StoreSettingsPatchDto
 import com.pasalos.app.model.SupplierDto
 import com.pasalos.app.model.SupplierListResponseDto
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
@@ -40,8 +45,8 @@ import java.util.concurrent.TimeUnit
 private data class ApiErrorBody(val message: String? = null)
 
 /**
- * OkHttp REST + WebSocket client communicating natively with PasalOS backend via JWT + X-Store-ID,
- * transparently refreshing tokens and setting generous Render cold-start/TLS timeouts.
+ * Thread-safe OkHttp REST + WebSocket client with Mutex-guarded token refresh that ONLY
+ * signs out on explicit 401/403 invalid refresh tokens — never on Render 502/503 cold starts.
  */
 class PasalOsApiClient(private val authStore: AuthStore) {
   @OptIn(ExperimentalSerializationApi::class)
@@ -51,6 +56,7 @@ class PasalOsApiClient(private val authStore: AuthStore) {
     explicitNulls = false
   }
   private val mediaJson = "application/json; charset=utf-8".toMediaType()
+  private val refreshMutex = Mutex()
   private val client = OkHttpClient.Builder()
     .connectTimeout(20, TimeUnit.SECONDS)
     .readTimeout(25, TimeUnit.SECONDS)
@@ -101,6 +107,12 @@ class PasalOsApiClient(private val authStore: AuthStore) {
   suspend fun patchProduct(productId: String, req: PatchProductDto): ProductDto {
     return executeRaw("/products/$productId/", "PATCH", json.encodeToString(req)) {
       json.decodeFromString<ProductDto>(it)
+    }
+  }
+
+  suspend fun updateStoreSettings(patch: StoreSettingsPatchDto): StoreRawDto {
+    return executeRaw("/store/settings/", "PATCH", json.encodeToString(patch)) {
+      json.decodeFromString<StoreSettingsEnvelopeDto>(it).store
     }
   }
 
@@ -162,7 +174,6 @@ class PasalOsApiClient(private val authStore: AuthStore) {
     listener: WebSocketListener,
   ): WebSocket? = withContext(Dispatchers.IO) {
     val base = authStore.getServerUrl().trimEnd('/')
-    refreshAccessToken(base)
     val token = authStore.getAccessToken() ?: return@withContext null
     val wsBase = when {
       base.startsWith("https://") -> "wss://${base.removePrefix("https://")}"
@@ -184,10 +195,11 @@ class PasalOsApiClient(private val authStore: AuthStore) {
   ): T = withContext(Dispatchers.IO) {
     val base = authStore.getServerUrl().trimEnd('/')
     val builder = Request.Builder().url("$base$path")
+    var usedToken: String? = null
 
     if (requireAuth) {
-      val token = authStore.getAccessToken() ?: throw IllegalStateException("Please sign in first")
-      builder.header("Authorization", "Bearer $token")
+      usedToken = authStore.getAccessToken() ?: throw IllegalStateException("Please sign in first")
+      builder.header("Authorization", "Bearer $usedToken")
       authStore.getActiveStoreId()?.let { builder.header("X-Store-ID", it) }
     }
 
@@ -200,7 +212,7 @@ class PasalOsApiClient(private val authStore: AuthStore) {
 
     client.newCall(builder.build()).execute().use { response ->
       val raw = response.body.string()
-      if (response.code == 401 && requireAuth && retryRefresh && refreshAccessToken(base)) {
+      if (response.code == 401 && requireAuth && retryRefresh && refreshAccessToken(base, usedToken)) {
         return@withContext executeRaw(path, method, bodyJson, requireAuth, retryRefresh = false, decode)
       }
       if (!response.isSuccessful) {
@@ -211,20 +223,28 @@ class PasalOsApiClient(private val authStore: AuthStore) {
     }
   }
 
-  private suspend fun refreshAccessToken(base: String): Boolean {
-    val refresh = authStore.getRefreshToken() ?: return false
-    val body = json.encodeToString(RefreshRequestDto(refresh)).toRequestBody(mediaJson)
-    val req = Request.Builder().url("$base/auth/refresh/").post(body).build()
-    return runCatching {
-      client.newCall(req).execute().use { res ->
-        if (!res.isSuccessful) {
-          authStore.clearSession()
-          return false
-        }
-        val session = json.decodeFromString<AuthSessionDto>(res.body.string())
-        authStore.saveSession(session)
-        true
+  private suspend fun refreshAccessToken(base: String, failedToken: String?): Boolean =
+    refreshMutex.withLock {
+      val latestToken = authStore.getAccessToken()
+      if (failedToken != null && latestToken != null && latestToken != failedToken) {
+        return true
       }
-    }.getOrDefault(false)
-  }
+      val refresh = authStore.getRefreshToken() ?: return false
+      val body = json.encodeToString(RefreshRequestDto(refresh)).toRequestBody(mediaJson)
+      val req = Request.Builder().url("$base/auth/refresh/").post(body).build()
+      return runCatching {
+        client.newCall(req).execute().use { res ->
+          if (res.code == 401 || res.code == 403) {
+            authStore.clearSession()
+            return false
+          }
+          if (!res.isSuccessful) {
+            return false
+          }
+          val session = json.decodeFromString<AuthSessionDto>(res.body.string())
+          authStore.saveSession(session)
+          true
+        }
+      }.getOrDefault(false)
+    }
 }

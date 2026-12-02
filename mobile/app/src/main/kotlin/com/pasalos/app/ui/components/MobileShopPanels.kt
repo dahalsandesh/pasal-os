@@ -40,6 +40,7 @@ import androidx.core.net.toUri
 import com.pasalos.app.model.CustomerDto
 import com.pasalos.app.model.DashboardMetricsDto
 import com.pasalos.app.model.ProductDto
+import com.pasalos.app.model.unitPriceFor
 import com.pasalos.app.ui.theme.BorderSlate
 import com.pasalos.app.ui.theme.BrandTeal
 import com.pasalos.app.ui.theme.BrandTealSoft
@@ -55,6 +56,7 @@ import com.pasalos.app.ui.theme.TextSecondary
 @Composable
 fun CatalogPickerDialog(
   products: List<ProductDto>,
+  priceTier: String = "RETAIL",
   isStockMode: Boolean,
   busy: Boolean,
   onSelectForCart: (ProductDto) -> Unit,
@@ -67,6 +69,7 @@ fun CatalogPickerDialog(
     products.filter {
       query.isBlank() ||
         it.name.contains(query, ignoreCase = true) ||
+        it.variant.contains(query, ignoreCase = true) ||
         it.sku.contains(query, ignoreCase = true) ||
         (it.barcode?.contains(query, ignoreCase = true) ?: false)
     }
@@ -123,9 +126,21 @@ fun CatalogPickerDialog(
                   verticalAlignment = Alignment.CenterVertically,
                 ) {
                   Column(modifier = Modifier.weight(1f)) {
-                    Text(p.name, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     Text(
-                      "NPR ${p.sellingPrice} • Stock: $stockNum ${p.baseUnit}" + if (p.barcode.isNullOrBlank()) " • No barcode" else "",
+                      buildString {
+                        append(p.name)
+                        if (p.variant.isNotBlank()) append(" (${p.variant})")
+                      },
+                      color = TextPrimary,
+                      fontSize = 13.sp,
+                      fontWeight = FontWeight.SemiBold,
+                    )
+                    val activePrice = p.unitPriceFor(priceTier)
+                    Text(
+                      "NPR ${"%.2f".format(activePrice)}" +
+                        (if (priceTier == "WHOLESALE" && !p.wholesalePrice.isNullOrBlank()) " [WS]" else "") +
+                        " • Stock: $stockNum ${p.baseUnit}" +
+                        if (p.barcode.isNullOrBlank()) " • No barcode" else "",
                       color = TextSecondary,
                       fontSize = 11.sp,
                     )

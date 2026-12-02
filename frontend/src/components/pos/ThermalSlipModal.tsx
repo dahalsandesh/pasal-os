@@ -152,9 +152,11 @@ export function ThermalSlipModal({
                 <div className="my-2 flex flex-col items-center">
                   <QrCodeGraphic
                     value={buildDynamicPaymentQrPayload({
-                      storeName: store.storeName,
+                      storeName: store.bankAccountName || store.storeName,
                       merchantCode: store.qrMerchantCode,
                       providerLabel: store.qrProviderLabel,
+                      bankAccountNumber: store.bankAccountNumber,
+                      autoFillRemarks: store.qrAutoFillRemarks ?? true,
                       amountNpr: Number(sale.digitalAmount),
                       reference: `INV-${sale.invoiceNumber}`,
                     })}

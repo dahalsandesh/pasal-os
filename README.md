@@ -1,8 +1,10 @@
 # PasalOS
 
-Multi-tenant, barcode-first **Inventory, Stock, Khata & Quick-Billing ERP** built for small businesses in Nepal (`Pharmacy`, `Grocery / Kirana`, `Liquor`, `Café / Hotel`, and `General Retail`) by **Sandesh Dahal**.
+Multi-tenant, barcode-first **Inventory, Stock, Khata & Quick-Billing ERP** built for small businesses in Nepal (`Pharmacy`, `Grocery / Kirana`, `Liquor`, `Café / Hotel`, `Clothing Wholesale`, `Stationery`, and `General Retail`) by **Sandesh Dahal**.
 
-Includes a unified **Node 22 + Fastify + Prisma + PostgreSQL 16** core API (`backend/`), a **Next.js 15 PWA & Desktop POS** (`frontend/`), and a native **Android Kotlin app** (`mobile/`) embedding the **LumaScan v0.6.0** high-speed camera/ML Kit scanning engine directly with JWT auth.
+Includes a unified **Node 22 + Fastify + Prisma + PostgreSQL 16** core API (`backend/`), a **Next.js 15 PWA & Desktop POS** (`frontend/`), and a native **Android Kotlin app** (`mobile/`) embedding a high-speed camera/ML Kit scanning engine, dynamic EMVCo payment QR, and Android print support.
+
+> **Product Scope & Business Logic Reference:** See [`docs/PRODUCT_ROADMAP_AND_BUSINESS_LOGIC.md`](docs/PRODUCT_ROADMAP_AND_BUSINESS_LOGIC.md) for all implemented invariants (`FEFO`, server-authoritative `RETAIL`/`WHOLESALE`, Tag-54/62/63 EMVCo QR re-encoding) and the deferred Phase 2 roadmap.
 
 ---
 
@@ -45,5 +47,5 @@ docker compose exec backend npm run seed
 
 ## Engineering & Git Governance
 
-- See [`AGENTS.md`](AGENTS.md), [`docs/ENGINEERING_STANDARDS.md`](docs/ENGINEERING_STANDARDS.md), [`CONTRIBUTING.md`](CONTRIBUTING.md), and [`docs/BRANCH_PROTECTION.md`](docs/BRANCH_PROTECTION.md).
-- Branch model: `feature/*` -> **`develop`** -> PR (**PR Review Checklist Gate** + CI) -> **`staging`** -> PR -> **`main`**.
+- See [`AGENTS.md`](AGENTS.md), [`docs/ENGINEERING_STANDARDS.md`](docs/ENGINEERING_STANDARDS.md), [`docs/PRODUCT_ROADMAP_AND_BUSINESS_LOGIC.md`](docs/PRODUCT_ROADMAP_AND_BUSINESS_LOGIC.md), [`CONTRIBUTING.md`](CONTRIBUTING.md), and [`docs/BRANCH_PROTECTION.md`](docs/BRANCH_PROTECTION.md).
+- Branch model: `feature/*` -> **`develop`** -> PR (**PR Review Checklist Gate** + CI) -> **`main`**.

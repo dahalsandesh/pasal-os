@@ -31,6 +31,7 @@ const CheckoutSchema = z.object({
   creditAmount: z.union([z.number(), z.string()]).optional(),
   discount: z.union([z.number(), z.string()]).optional(),
   customerId: z.string().nullable().optional(),
+  priceTier: z.enum(["RETAIL", "WHOLESALE"]).default("RETAIL"),
   source: z.enum(["WEB_POS", "PASALOS_MOBILE", "CAFE_TAB"]).optional(),
   notes: z.string().max(240).optional(),
 });
@@ -84,6 +85,7 @@ export async function salesRoutes(server: FastifyInstance): Promise<void> {
         cashierId: userId,
         items: body.items,
         payment: body,
+        priceTier: body.priceTier,
       });
       return reply.code(201).send(sale);
     },

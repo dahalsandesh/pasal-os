@@ -58,11 +58,15 @@ export async function updateStoreProduct(params: {
         ...(params.data.sellingPrice !== undefined
           ? { sellingPrice: toDecimal(params.data.sellingPrice) }
           : {}),
+        ...(params.data.wholesalePrice !== undefined
+          ? { wholesalePrice: params.data.wholesalePrice != null && params.data.wholesalePrice !== "" ? toDecimal(params.data.wholesalePrice) : null }
+          : {}),
         ...(params.data.mrp !== undefined
           ? { mrp: params.data.mrp != null ? toDecimal(params.data.mrp) : null }
           : {}),
         ...(params.data.baseUnit !== undefined ? { baseUnit: params.data.baseUnit.trim() } : {}),
         ...(params.data.packSize !== undefined ? { packSize: params.data.packSize } : {}),
+        ...(params.data.variant !== undefined ? { variant: params.data.variant.trim() } : {}),
         ...(params.data.lowStockThreshold !== undefined
           ? { lowStockThreshold: toDecimal(params.data.lowStockThreshold) }
           : {}),

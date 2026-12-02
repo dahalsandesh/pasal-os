@@ -13,15 +13,19 @@ import { ALL_STORE_ROLES, requireStoreRole } from "../../middleware/tenant-rbac.
 
 const UpdateStoreSchema = z.object({
   name: z.string().min(1).max(120).optional(),
-  sector: z.enum(["PHARMACY", "GROCERY", "LIQUOR", "CAFE", "GENERAL"]).optional(),
+  sector: z.enum(["PHARMACY", "GROCERY", "LIQUOR", "CAFE", "CLOTHING", "STATIONERY", "GENERAL"]).optional(),
   phone: z.string().max(30).optional(),
   address: z.string().max(200).optional(),
   useBsDates: z.boolean().optional(),
   panNumber: z.string().max(30).optional(),
   vatEnabled: z.boolean().optional(),
   taxDisclaimer: z.string().min(1).max(240).optional(),
-  qrMerchantCode: z.string().max(180).optional(),
+  qrMerchantCode: z.string().max(500).optional(),
   qrProviderLabel: z.string().min(1).max(60).optional(),
+  bankName: z.string().max(80).optional(),
+  bankAccountName: z.string().max(120).optional(),
+  bankAccountNumber: z.string().max(80).optional(),
+  qrAutoFillRemarks: z.boolean().optional(),
   receiptFooter: z.string().max(240).optional(),
 });
 

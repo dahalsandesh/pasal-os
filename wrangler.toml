@@ -3,6 +3,9 @@ name = "pasal-os"
 main = "./infra/cloudflare/keepalive-worker.js"
 compatibility_date = "2026-01-01"
 
+[build]
+command = "npm run build"
+
 [assets]
 directory = "./frontend/out"
 binding = "ASSETS"

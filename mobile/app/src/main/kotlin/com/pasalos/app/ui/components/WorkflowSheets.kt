@@ -48,6 +48,7 @@ import com.pasalos.app.model.MobileCartItem
 import com.pasalos.app.model.ProductDto
 import com.pasalos.app.model.ScanSessionDto
 import com.pasalos.app.model.SupplierDto
+import com.pasalos.app.model.unitPriceFor
 import com.pasalos.app.ui.theme.BorderSlate
 import com.pasalos.app.ui.theme.BrandTeal
 import com.pasalos.app.ui.theme.BrandTealSoft
@@ -65,15 +66,22 @@ import com.pasalos.app.ui.theme.TextSecondary
 @Composable
 fun CheckoutBottomPanel(
   cart: List<MobileCartItem>,
+  priceTier: String,
+  autoShowReceipt: Boolean,
+  hasLastReceipt: Boolean,
   customers: List<CustomerDto>,
   selectedCustomerId: String?,
   busy: Boolean,
+  onSetPriceTier: (String) -> Unit,
+  onToggleAutoShowReceipt: () -> Unit,
+  onOpenLastReceipt: () -> Unit,
+  onOpenQrSetup: () -> Unit,
   onSelectCustomer: (String?) -> Unit,
   onOpenCatalog: () -> Unit,
   onChangeQty: (String, Int) -> Unit,
   onCheckout: (String) -> Unit,
 ) {
-  val total = cart.sumOf { (it.product.sellingPrice.toDoubleOrNull() ?: 0.0) * it.quantity }
+  val total = cart.sumOf { it.product.unitPriceFor(priceTier) * it.quantity }
   var custMenuOpen by remember { mutableStateOf(false) }
   val selectedCust = customers.firstOrNull { it.id == selectedCustomerId }
 
@@ -102,19 +110,78 @@ fun CheckoutBottomPanel(
         }
       }
 
+      Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        val nextTier = if (priceTier == "WHOLESALE") "RETAIL" else "WHOLESALE"
+        Surface(
+          onClick = { onSetPriceTier(nextTier) },
+          color = if (priceTier == "WHOLESALE") BrandTealSoft else MutedSurface,
+          shape = RoundedCornerShape(8.dp),
+          border = BorderStroke(1.dp, if (priceTier == "WHOLESALE") BrandTeal else BorderSlate),
+        ) {
+          Text(
+            if (priceTier == "WHOLESALE") "Wholesale Rate" else "Retail Rate",
+            color = if (priceTier == "WHOLESALE") BrandTeal else TextPrimary,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+          )
+        }
+        Surface(
+          onClick = onToggleAutoShowReceipt,
+          color = if (autoShowReceipt) BrandTealSoft else MutedSurface,
+          shape = RoundedCornerShape(8.dp),
+          border = BorderStroke(1.dp, if (autoShowReceipt) BrandTeal else BorderSlate),
+        ) {
+          Text(
+            if (autoShowReceipt) "Auto Bill: ON" else "Auto Bill: OFF",
+            color = if (autoShowReceipt) BrandTeal else TextSecondary,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+          )
+        }
+        Surface(
+          onClick = onOpenQrSetup,
+          color = MutedSurface,
+          shape = RoundedCornerShape(8.dp),
+          border = BorderStroke(1.dp, BorderSlate),
+        ) {
+          Text("QR Setup", color = TextPrimary, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp))
+        }
+        if (hasLastReceipt) {
+          Surface(
+            onClick = onOpenLastReceipt,
+            color = BrandTealSoft,
+            shape = RoundedCornerShape(8.dp),
+            border = BorderStroke(1.dp, BrandTeal),
+          ) {
+            Text("Last Bill", color = BrandTeal, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp))
+          }
+        }
+      }
+
       if (cart.isEmpty()) {
         Text("Scan barcode or tap Catalog to add unbarcoded goods", color = TextSecondary, fontSize = 12.sp)
       } else {
         LazyColumn(modifier = Modifier.heightIn(max = 125.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
           items(cart, key = { it.product.id }) { line ->
+            val unitPrice = line.product.unitPriceFor(priceTier)
             Row(
               modifier = Modifier.fillMaxWidth(),
               verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.SpaceBetween,
             ) {
               Column(modifier = Modifier.weight(1f)) {
-                Text(line.product.name, color = TextPrimary, fontSize = 13.sp, maxLines = 1)
-                Text("NPR ${line.product.sellingPrice} • ${line.product.baseUnit}", color = TextSecondary, fontSize = 11.sp)
+                Text(
+                  buildString {
+                    append(line.product.name)
+                    if (line.product.variant.isNotBlank()) append(" (${line.product.variant})")
+                  },
+                  color = TextPrimary,
+                  fontSize = 13.sp,
+                  maxLines = 1,
+                )
+                Text("NPR ${"%.2f".format(unitPrice)} • ${line.product.baseUnit}", color = TextSecondary, fontSize = 11.sp)
               }
               Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { onChangeQty(line.product.id, -1) }) {
@@ -298,12 +365,16 @@ fun StockInModalDialog(
     supplierId: String?,
     batch: String?,
     expiry: String?,
+    wholesalePrice: Double?,
+    variant: String,
   ) -> Unit,
   onLinkExisting: (product: ProductDto, addStockQty: Double) -> Unit,
 ) {
   var activeTab by remember(lookup.barcode) { mutableIntStateOf(0) }
   var name by remember(lookup.barcode) { mutableStateOf(lookup.product?.name ?: lookup.globalSuggestion?.name ?: "") }
   var selling by remember(lookup.barcode) { mutableStateOf(lookup.product?.sellingPrice ?: "100") }
+  var wholesale by remember(lookup.barcode) { mutableStateOf(lookup.product?.wholesalePrice ?: "") }
+  var variant by remember(lookup.barcode) { mutableStateOf(lookup.product?.variant ?: "") }
   var qty by remember(lookup.barcode) { mutableStateOf("10") }
   var cost by remember(lookup.barcode) { mutableStateOf(lookup.product?.costPrice ?: "0") }
   var batch by remember(lookup.barcode) { mutableStateOf("") }
@@ -363,7 +434,9 @@ fun StockInModalDialog(
         Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
           if (lookup.product == null) {
             OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Product Name") })
-            OutlinedTextField(value = selling, onValueChange = { selling = it }, label = { Text("Selling Price (NPR)") })
+            OutlinedTextField(value = selling, onValueChange = { selling = it }, label = { Text("Retail Price (NPR)") })
+            OutlinedTextField(value = wholesale, onValueChange = { wholesale = it }, label = { Text("Wholesale Price (NPR Optional)") })
+            OutlinedTextField(value = variant, onValueChange = { variant = it }, label = { Text("Size / Color / Pack (Optional)") })
           } else {
             Text("In Stock: ${lookup.product.totalStock} ${lookup.product.baseUnit}", color = BrandTeal, fontWeight = FontWeight.Bold, fontSize = 12.sp)
           }
@@ -416,6 +489,8 @@ fun StockInModalDialog(
               selectedSupplierId,
               batch.ifBlank { null },
               expiry.ifBlank { null },
+              wholesale.toDoubleOrNull(),
+              variant,
             )
           },
           colors = ButtonDefaults.buttonColors(containerColor = BrandTeal, contentColor = Color.White),

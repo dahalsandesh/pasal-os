@@ -22,6 +22,7 @@ import com.pasalos.app.model.FocusRingState
 import com.pasalos.app.model.LiveCartSnapshotDto
 import com.pasalos.app.model.MobileAppProfile
 import com.pasalos.app.model.MobileCartItem
+import com.pasalos.app.model.MobileCompletedReceipt
 import com.pasalos.app.model.MobileWorkflowMode
 import com.pasalos.app.model.PatchProductDto
 import com.pasalos.app.model.ProductDto
@@ -29,6 +30,7 @@ import com.pasalos.app.model.QuickProductCreateDto
 import com.pasalos.app.model.ScanSessionDto
 import com.pasalos.app.model.StockInLineDto
 import com.pasalos.app.model.StockInRequestDto
+import com.pasalos.app.model.StoreSettingsPatchDto
 import com.pasalos.app.model.StoreSummaryDto
 import com.pasalos.app.model.SupplierDto
 import com.pasalos.app.model.TelemetryState
@@ -60,7 +62,15 @@ data class PasalOsUiState(
   val errorBanner: String? = null,
   val products: List<ProductDto> = emptyList(),
   val cart: List<MobileCartItem> = emptyList(),
+  val priceTier: String = "RETAIL",
+  val autoShowReceipt: Boolean = true,
   val selectedCustomerId: String? = null,
+  val pendingQrPaymentMethod: String? = null,
+  val lastCompletedReceipt: MobileCompletedReceipt? = null,
+  val showReceiptDialog: Boolean = false,
+  val showQrSetupDialog: Boolean = false,
+  val capturingStoreQr: Boolean = false,
+  val capturedStoreQrPayload: String? = null,
   val lastSaleShareText: String? = null,
   val customers: List<CustomerDto> = emptyList(),
   val suppliers: List<SupplierDto> = emptyList(),
@@ -128,6 +138,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(appProfile = profile) }
       }
     }
+    viewModelScope.launch {
+      authStore.autoShowReceiptFlow.collect { enabled ->
+        _uiState.update { it.copy(autoShowReceipt = enabled) }
+      }
+    }
     startIdleMonitor()
   }
 
@@ -171,7 +186,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
   fun switchStore(store: StoreSummaryDto) {
     viewModelScope.launch {
       authStore.setActiveStoreId(store.storeId)
-      _uiState.update { it.copy(activeStore = store, cart = emptyList(), pendingStockInLookup = null, webCartSnapshot = null) }
+      _uiState.update {
+        it.copy(
+          activeStore = store,
+          cart = emptyList(),
+          priceTier = "RETAIL",
+          pendingQrPaymentMethod = null,
+          lastCompletedReceipt = null,
+          showReceiptDialog = false,
+          pendingStockInLookup = null,
+          webCartSnapshot = null,
+        )
+      }
       refreshStoreContext(store)
     }
   }
@@ -263,6 +289,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     val state = _uiState.value
+    if (state.capturingStoreQr) {
+      _uiState.update {
+        it.copy(
+          capturingStoreQr = false,
+          formatMode = BarcodeFormatMode.AUTO_1D_PRIORITY,
+          capturedStoreQrPayload = detected.code,
+          showQrSetupDialog = true,
+          statusBanner = "Captured Payment QR (${detected.code.length} chars)",
+        )
+      }
+      return
+    }
+
     viewModelScope.launch {
       when (state.workflowMode) {
         MobileWorkflowMode.WEB_BRIDGE -> pushToWebPos(detected.code, detected.format)
@@ -387,10 +426,146 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     _uiState.update { it.copy(selectedCustomerId = customerId) }
   }
 
+  fun setPriceTier(tier: String) {
+    _uiState.update { it.copy(priceTier = if (tier == "WHOLESALE") "WHOLESALE" else "RETAIL") }
+  }
+
+  fun toggleAutoShowReceipt() {
+    val next = !_uiState.value.autoShowReceipt
+    viewModelScope.launch { authStore.setAutoShowReceipt(next) }
+  }
+
+  fun openLastReceipt() {
+    if (_uiState.value.lastCompletedReceipt != null) {
+      _uiState.update { it.copy(showReceiptDialog = true) }
+    }
+  }
+
+  fun dismissReceiptDialog() {
+    _uiState.update { it.copy(showReceiptDialog = false) }
+  }
+
+  fun requestCheckoutOrQr(paymentMethod: String) {
+    if (_uiState.value.cart.isEmpty()) return
+    if (paymentMethod == "QR_DIGITAL") {
+      _uiState.update { it.copy(pendingQrPaymentMethod = "QR_DIGITAL") }
+    } else {
+      completeMobileCheckout(paymentMethod, _uiState.value.selectedCustomerId)
+    }
+  }
+
+  fun dismissQrPaymentModal() {
+    _uiState.update { it.copy(pendingQrPaymentMethod = null) }
+  }
+
+  fun confirmQrCheckout() {
+    _uiState.update { it.copy(pendingQrPaymentMethod = null) }
+    completeMobileCheckout("QR_DIGITAL", _uiState.value.selectedCustomerId)
+  }
+
+  fun openQrSetupDialog() {
+    _uiState.update {
+      it.copy(showQrSetupDialog = true, capturingStoreQr = false, capturedStoreQrPayload = null)
+    }
+  }
+
+  fun dismissQrSetupDialog() {
+    _uiState.update {
+      it.copy(showQrSetupDialog = false, capturingStoreQr = false, formatMode = BarcodeFormatMode.AUTO_1D_PRIORITY)
+    }
+  }
+
+  fun startStoreQrCapture() {
+    _uiState.update {
+      it.copy(
+        showQrSetupDialog = false,
+        capturingStoreQr = true,
+        isHoldLocked = false,
+        formatMode = BarcodeFormatMode.ONE_D_AND_2D,
+        workflowMode = MobileWorkflowMode.CHECKOUT,
+        statusBanner = "Aim camera at your shop Fonepay / Bank QR standee",
+      )
+    }
+  }
+
+  fun cancelStoreQrCapture() {
+    _uiState.update {
+      it.copy(
+        capturingStoreQr = false,
+        showQrSetupDialog = true,
+        formatMode = BarcodeFormatMode.AUTO_1D_PRIORITY,
+      )
+    }
+  }
+
+  fun saveStoreQrSettings(
+    providerLabel: String,
+    bankName: String,
+    bankAccountName: String,
+    bankAccountNumber: String,
+    qrMerchantCode: String,
+    autoFillRemarks: Boolean,
+  ) {
+    viewModelScope.launch {
+      _uiState.update { it.copy(actionBusy = true, errorBanner = null) }
+      runCatching {
+        val raw = api.updateStoreSettings(
+          StoreSettingsPatchDto(
+            qrProviderLabel = providerLabel.trim().ifEmpty { "Fonepay / NepalQR" },
+            bankName = bankName.trim(),
+            bankAccountName = bankAccountName.trim(),
+            bankAccountNumber = bankAccountNumber.trim(),
+            qrMerchantCode = qrMerchantCode.trim(),
+            qrAutoFillRemarks = autoFillRemarks,
+          ),
+        )
+        val currentSession = _uiState.value.session
+        val existingStore = _uiState.value.activeStore
+        val updatedSummary = existingStore?.copy(
+          storeName = raw.name,
+          qrMerchantCode = raw.qrMerchantCode,
+          qrProviderLabel = raw.qrProviderLabel,
+          bankName = raw.bankName,
+          bankAccountName = raw.bankAccountName,
+          bankAccountNumber = raw.bankAccountNumber,
+          qrAutoFillRemarks = raw.qrAutoFillRemarks,
+          receiptFooter = raw.receiptFooter,
+        )
+        if (currentSession != null && updatedSummary != null) {
+          val updatedStores = currentSession.stores.map {
+            if (it.storeId == updatedSummary.storeId) updatedSummary else it
+          }
+          authStore.saveSession(currentSession.copy(stores = updatedStores), updatedSummary.storeId)
+        }
+        updatedSummary
+      }.onSuccess { updated ->
+        _uiState.update {
+          it.copy(
+            actionBusy = false,
+            activeStore = updated ?: it.activeStore,
+            showQrSetupDialog = false,
+            capturingStoreQr = false,
+            capturedStoreQrPayload = null,
+            statusBanner = "Saved Payment QR & Bank details",
+          )
+        }
+      }.onFailure { err ->
+        _uiState.update { it.copy(actionBusy = false, errorBanner = err.message ?: "Failed to save QR settings") }
+      }
+    }
+  }
+
   fun completeMobileCheckout(paymentMethod: String, customerId: String?) {
-    val lines = _uiState.value.cart
+    val state = _uiState.value
+    val lines = state.cart
     if (lines.isEmpty()) return
-    val storeName = _uiState.value.activeStore?.storeName ?: "PasalOS"
+    val tier = state.priceTier
+    val storeObj = state.activeStore ?: StoreSummaryDto(
+      storeId = "",
+      storeName = "PasalOS",
+      sector = "GENERAL",
+      role = "OWNER",
+    )
     viewModelScope.launch {
       _uiState.update { it.copy(actionBusy = true, errorBanner = null) }
       runCatching {
@@ -399,23 +574,27 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             items = lines.map { CheckoutLineDto(it.product.id, it.quantity.toDouble()) },
             paymentMethod = paymentMethod,
             customerId = customerId ?: _uiState.value.selectedCustomerId,
+            priceTier = tier,
           ),
         )
       }.onSuccess { sale ->
-        val summary = buildString {
-          appendLine("*$storeName* (Estimate #${sale.invoiceNumber})")
-          lines.forEach { l ->
-            val lineAmt = (l.product.sellingPrice.toDoubleOrNull() ?: 0.0) * l.quantity
-            appendLine("- ${l.product.name} x${l.quantity} = NPR ${"%.0f".format(lineAmt)}")
-          }
-          appendLine("*Total: NPR ${sale.totalAmount}* ($paymentMethod)")
-        }
+        val receipt = MobileCompletedReceipt(
+          invoiceNumber = sale.invoiceNumber,
+          paymentMethod = paymentMethod,
+          totalAmount = sale.totalAmount,
+          priceTier = tier,
+          lines = lines,
+          store = storeObj,
+        )
         _uiState.update {
           it.copy(
             actionBusy = false,
             cart = emptyList(),
             selectedCustomerId = null,
-            lastSaleShareText = summary,
+            pendingQrPaymentMethod = null,
+            lastCompletedReceipt = receipt,
+            showReceiptDialog = it.autoShowReceipt,
+            lastSaleShareText = null,
             statusBanner = "Sold Estimate #${sale.invoiceNumber} (NPR ${sale.totalAmount})",
             errorBanner = null,
           )
@@ -441,6 +620,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     supplierId: String?,
     batchNumber: String?,
     expiryDate: String?,
+    wholesalePrice: Double? = null,
+    variant: String = "",
   ) {
     val addAfter = _uiState.value.pendingAddToCartAfterStockIn
     viewModelScope.launch {
@@ -455,6 +636,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
               name = productName.ifBlank { "Item ${lookup.barcode}" },
               costPrice = unitCost,
               sellingPrice = sellingPrice,
+              wholesalePrice = wholesalePrice,
+              variant = variant.trim(),
               totalStock = 0.0,
             ),
           )
