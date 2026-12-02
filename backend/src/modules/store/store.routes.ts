@@ -17,6 +17,8 @@ const UpdateStoreSchema = z.object({
   phone: z.string().max(30).optional(),
   address: z.string().max(200).optional(),
   useBsDates: z.boolean().optional(),
+  panNumber: z.string().max(30).optional(),
+  vatEnabled: z.boolean().optional(),
   taxDisclaimer: z.string().min(1).max(240).optional(),
   qrMerchantCode: z.string().max(180).optional(),
   qrProviderLabel: z.string().min(1).max(60).optional(),

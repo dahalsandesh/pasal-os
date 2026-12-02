@@ -20,6 +20,8 @@ export interface AuthTokenBundle {
     role: MemberRole;
     currency: string;
     useBsDates: boolean;
+    panNumber: string;
+    vatEnabled: boolean;
     taxDisclaimer: string;
     qrMerchantCode: string;
     qrProviderLabel: string;
@@ -163,6 +165,8 @@ export async function issueTokenBundle(
       role: m.role,
       currency: m.store.currency,
       useBsDates: m.store.useBsDates,
+      panNumber: m.store.panNumber,
+      vatEnabled: m.store.vatEnabled,
       taxDisclaimer: m.store.taxDisclaimer,
       qrMerchantCode: m.store.qrMerchantCode,
       qrProviderLabel: m.store.qrProviderLabel,

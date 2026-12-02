@@ -8,6 +8,7 @@ import { Banknote } from "lucide-react";
 import { useState } from "react";
 import { useToast } from "@/components/ui/ToastProvider";
 import { apiFetch } from "@/lib/api-client";
+import { useLocale } from "@/lib/i18n";
 import type { CashShiftSummary } from "@/lib/types";
 
 export function DayShiftCard({
@@ -20,6 +21,7 @@ export function DayShiftCard({
   onChanged: () => void;
 }) {
   const { notify } = useToast();
+  const { t } = useLocale();
   const [openingCash, setOpeningCash] = useState("2000");
   const [actualCash, setActualCash] = useState("");
   const [busy, setBusy] = useState(false);
@@ -65,7 +67,7 @@ export function DayShiftCard({
       <div className="mb-4 flex items-center justify-between">
         <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
           <Banknote className="h-4 w-4 text-teal-700" />
-          Cash Register &amp; Day Close
+          {t("cash_register")}
         </div>
         <span
           className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold ${

@@ -82,6 +82,8 @@ model Store {
   address         String              @default("")
   currency        String              @default("NPR")
   useBsDates      Boolean             @default(true)
+  panNumber       String              @default("")
+  vatEnabled      Boolean             @default(false)
   taxDisclaimer   String              @default("Estimate / Internal Sales Memo — Not a VAT Tax Invoice")
   qrMerchantCode  String              @default("")
   qrProviderLabel String              @default("Fonepay / NepalQR")

@@ -19,6 +19,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { StoreSettingsModal } from "@/components/layout/StoreSettingsModal";
 import { useToast } from "@/components/ui/ToastProvider";
+import { useLocale, type I18nKey } from "@/lib/i18n";
 import {
   getActiveStore,
   loadStoredSession,
@@ -28,11 +29,17 @@ import {
 import { adToBsParts } from "@/lib/bs-date";
 import type { AuthSession, StoreSummary } from "@/lib/types";
 
-const BASE_NAV = [
-  { href: "/pos", label: "POS Billing", short: "POS", icon: ScanBarcode, storeRequired: true },
-  { href: "/inventory", label: "Inventory", short: "Stock", icon: Package, storeRequired: true },
-  { href: "/khata", label: "Khata Ledger", short: "Khata", icon: BookOpenCheck, storeRequired: true },
-  { href: "/finance", label: "Finance & Day", short: "Finance", icon: ReceiptText, storeRequired: true },
+const BASE_NAV: Array<{
+  href: string;
+  key: I18nKey;
+  short: string;
+  icon: typeof ScanBarcode;
+  storeRequired: boolean;
+}> = [
+  { href: "/pos", key: "nav_pos", short: "POS", icon: ScanBarcode, storeRequired: true },
+  { href: "/inventory", key: "nav_inv", short: "Stock", icon: Package, storeRequired: true },
+  { href: "/khata", key: "nav_khata", short: "Khata", icon: BookOpenCheck, storeRequired: true },
+  { href: "/finance", key: "nav_fin", short: "Finance", icon: ReceiptText, storeRequired: true },
 ];
 
 export function AppShell({
@@ -44,6 +51,7 @@ export function AppShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { locale, setLocale, t } = useLocale();
   const { notifications, unreadCount, markAllRead } = useToast();
   const [session, setSession] = useState<AuthSession | null>(null);
   const [activeStore, setActiveStore] = useState<StoreSummary | null>(null);
@@ -89,7 +97,7 @@ export function AppShell({
   const navItems = [
     ...BASE_NAV.filter((n) => !n.storeRequired || activeStore !== null),
     ...(session.user.isSuperadmin
-      ? [{ href: "/admin", label: "Superadmin", short: "Admin", icon: ShieldCheck, storeRequired: false }]
+      ? [{ href: "/admin", key: "nav_admin" as I18nKey, short: "Admin", icon: ShieldCheck, storeRequired: false }]
       : []),
   ];
 
@@ -127,7 +135,7 @@ export function AppShell({
                   }`}
                 >
                   <Icon className="h-4 w-4" strokeWidth={1.8} />
-                  {item.label}
+                  {t(item.key)}
                 </Link>
               );
             })}
@@ -154,6 +162,15 @@ export function AppShell({
                 </span>
               )
             )}
+
+            <button
+              type="button"
+              onClick={() => setLocale(locale === "en" ? "ne" : "en")}
+              title="Switch English / Nepali"
+              className="flex h-9 items-center justify-center rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              {locale === "en" ? "नेपाली" : "EN"}
+            </button>
 
             {activeStore?.role === "OWNER" && (
               <button
@@ -191,7 +208,7 @@ export function AppShell({
               className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900"
             >
               <LogOut className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Sign Out</span>
+              <span className="hidden sm:inline">{t("sign_out")}</span>
             </button>
 
             {bellOpen && (

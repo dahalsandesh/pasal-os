@@ -7,10 +7,12 @@
 import { Receipt } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { DayShiftCard } from "@/components/finance/DayShiftCard";
+import { PartialReturnModal } from "@/components/finance/PartialReturnModal";
 import { SalesHistoryCard } from "@/components/finance/SalesHistoryCard";
 import { AppShell } from "@/components/layout/AppShell";
 import { ThermalSlipModal } from "@/components/pos/ThermalSlipModal";
 import { useToast } from "@/components/ui/ToastProvider";
+import { useLocale } from "@/lib/i18n";
 import { apiFetch, getActiveStore, loadStoredSession } from "@/lib/api-client";
 import type {
   CashShiftSummary,
@@ -22,6 +24,7 @@ import type {
 
 export default function FinancePage() {
   const { notify } = useToast();
+  const { t } = useLocale();
   const [store, setStore] = useState<StoreSummary | null>(null);
   const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
   const [expenses, setExpenses] = useState<ExpenseItem[]>([]);
@@ -29,6 +32,7 @@ export default function FinancePage() {
   const [activeShift, setActiveShift] = useState<CashShiftSummary | null>(null);
   const [recentShifts, setRecentShifts] = useState<CashShiftSummary[]>([]);
   const [printSale, setPrintSale] = useState<SaleRecord | null>(null);
+  const [returnSale, setReturnSale] = useState<SaleRecord | null>(null);
   const [expTitle, setExpTitle] = useState("");
   const [expAmount, setExpAmount] = useState("");
   const [expCat, setExpCat] = useState<"SUPPLIES" | "UTILITIES" | "STAFF" | "RENT" | "OTHER">(
@@ -94,7 +98,7 @@ export default function FinancePage() {
         {metrics && (
           <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
             <KpiCard
-              label="Today Sales"
+              label={t("today_sales")}
               value={`NPR ${metrics.todayRevenue}`}
               sub={`${metrics.todaySalesCount} bills`}
               accent="text-teal-700"
@@ -105,14 +109,14 @@ export default function FinancePage() {
               sub={`QR: NPR ${metrics.todayDigital}`}
             />
             <KpiCard
-              label="Customer Udharo"
+              label={t("cust_udharo")}
               value={`NPR ${metrics.totalCustomerUdharo}`}
               sub={`Low Stock Alerts: ${metrics.lowStockCount}`}
               accent="text-amber-700"
             />
             {metrics.todayNetProfit !== undefined ? (
               <KpiCard
-                label="Net Profit Today"
+                label={t("net_profit")}
                 value={`NPR ${metrics.todayNetProfit}`}
                 sub={`Kharcha: NPR ${metrics.todayExpenses}`}
                 accent="text-emerald-700"
@@ -139,7 +143,7 @@ export default function FinancePage() {
               <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
                 <h3 className="mb-3.5 flex items-center gap-2 text-sm font-semibold text-slate-900">
                   <Receipt className="h-4 w-4 text-teal-700" />
-                  Record Kharcha (Expense)
+                  {t("record_kharcha")}
                 </h3>
                 <form onSubmit={handleAddExpense} className="mb-3.5 flex flex-wrap gap-2 text-xs">
                   <select
@@ -203,6 +207,7 @@ export default function FinancePage() {
               sales={sales}
               role={store.role}
               onPrint={(sale) => setPrintSale(sale)}
+              onReturn={(sale) => setReturnSale(sale)}
               onVoid={async (saleId) => {
                 try {
                   await apiFetch(`/sales/${saleId}/void/`, {
@@ -226,6 +231,16 @@ export default function FinancePage() {
 
       {printSale && store && (
         <ThermalSlipModal sale={printSale} store={store} onClose={() => setPrintSale(null)} />
+      )}
+      {returnSale && store && (
+        <PartialReturnModal
+          sale={returnSale}
+          onReturned={() => {
+            setReturnSale(null);
+            void loadFinance(store);
+          }}
+          onClose={() => setReturnSale(null)}
+        />
       )}
     </AppShell>
   );

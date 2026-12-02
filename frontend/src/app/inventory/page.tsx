@@ -4,9 +4,10 @@
  * Inventory catalog view supporting sector-aware filters (Pharmacy Expiry vs Cafe Menu),
  * product thumbnails, edit modals, Stock-In, CSV import, and Barcode/QR label printing.
  */
-import { Boxes, Pencil, Plus, QrCode, Search, Upload } from "lucide-react";
+import { Boxes, History, Pencil, Plus, QrCode, Search, Upload } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { CsvImportModal } from "@/components/inventory/CsvImportModal";
+import { InventoryMovementsModal } from "@/components/inventory/InventoryMovementsModal";
 import { LabelPrintModal } from "@/components/inventory/LabelPrintModal";
 import { ProductBatchesModal } from "@/components/inventory/ProductBatchesModal";
 import { ProductCreateModal } from "@/components/inventory/ProductCreateModal";
@@ -14,11 +15,13 @@ import { QuickStockInModal } from "@/components/inventory/QuickStockInModal";
 import { AppShell } from "@/components/layout/AppShell";
 import { ProductThumb } from "@/components/ui/CodeGraphics";
 import { apiFetch, getActiveStore, loadStoredSession } from "@/lib/api-client";
+import { useLocale } from "@/lib/i18n";
 import type { ProductItem, StoreSummary, SupplierItem } from "@/lib/types";
 
 type InvFilter = "all" | "low_stock" | "expiring_soon" | "expired" | "menu_only";
 
 export default function InventoryPage() {
+  const { t } = useLocale();
   const [store, setStore] = useState<StoreSummary | null>(null);
   const [items, setItems] = useState<ProductItem[]>([]);
   const [suppliers, setSuppliers] = useState<SupplierItem[]>([]);
@@ -27,6 +30,7 @@ export default function InventoryPage() {
   const [modalProduct, setModalProduct] = useState<ProductItem | "new" | null>(null);
   const [showStockIn, setShowStockIn] = useState(false);
   const [showCsv, setShowCsv] = useState(false);
+  const [showMovements, setShowMovements] = useState(false);
   const [batchProduct, setBatchProduct] = useState<ProductItem | null>(null);
   const [labelProduct, setLabelProduct] = useState<ProductItem | null>(null);
 
@@ -95,29 +99,21 @@ export default function InventoryPage() {
 
           {canManage && (
             <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setShowStockIn(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50"
-              >
-                <Boxes className="h-3.5 w-3.5 text-teal-700" />
-                Stock-In
+              <button type="button" onClick={() => setShowMovements(true)} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50">
+                <History className="h-3.5 w-3.5 text-slate-500" />
+                {t("stock_ledger")}
               </button>
-              <button
-                type="button"
-                onClick={() => setShowCsv(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50"
-              >
+              <button type="button" onClick={() => setShowStockIn(true)} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50">
+                <Boxes className="h-3.5 w-3.5 text-teal-700" />
+                {t("stock_in")}
+              </button>
+              <button type="button" onClick={() => setShowCsv(true)} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50">
                 <Upload className="h-3.5 w-3.5 text-slate-500" />
                 CSV
               </button>
-              <button
-                type="button"
-                onClick={() => setModalProduct("new")}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#0f766e] px-3.5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#115e59]"
-              >
+              <button type="button" onClick={() => setModalProduct("new")} className="inline-flex items-center gap-1.5 rounded-lg bg-[#0f766e] px-3.5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#115e59]">
                 <Plus className="h-3.5 w-3.5" />
-                Add Product
+                {t("add_product")}
               </button>
             </div>
           )}
@@ -279,6 +275,7 @@ export default function InventoryPage() {
       {labelProduct && store && (
         <LabelPrintModal product={labelProduct} storeName={store.storeName} onClose={() => setLabelProduct(null)} />
       )}
+      {showMovements && <InventoryMovementsModal onClose={() => setShowMovements(false)} />}
     </AppShell>
   );
 }

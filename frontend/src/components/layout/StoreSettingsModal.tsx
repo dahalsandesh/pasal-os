@@ -30,6 +30,8 @@ export function StoreSettingsModal({
   const [sector, setSector] = useState<StoreSector>(activeStore.sector);
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
+  const [panNumber, setPanNumber] = useState(activeStore.panNumber || "");
+  const [vatEnabled, setVatEnabled] = useState(Boolean(activeStore.vatEnabled));
   const [useBsDates, setUseBsDates] = useState(activeStore.useBsDates);
   const [qrProviderLabel, setQrProviderLabel] = useState(
     activeStore.qrProviderLabel || "Fonepay / NepalQR",
@@ -52,6 +54,8 @@ export function StoreSettingsModal({
       setSector(res.store.sector);
       setPhone(res.store.phone);
       setAddress(res.store.address);
+      setPanNumber(res.store.panNumber || "");
+      setVatEnabled(Boolean(res.store.vatEnabled));
       setUseBsDates(res.store.useBsDates);
       setQrProviderLabel(res.store.qrProviderLabel || "Fonepay / NepalQR");
       setQrMerchantCode(res.store.qrMerchantCode || "");
@@ -76,6 +80,8 @@ export function StoreSettingsModal({
           sector,
           phone: phone.trim(),
           address: address.trim(),
+          panNumber: panNumber.trim(),
+          vatEnabled,
           useBsDates,
           qrProviderLabel: qrProviderLabel.trim() || "Fonepay / NepalQR",
           qrMerchantCode: qrMerchantCode.trim(),
@@ -88,6 +94,8 @@ export function StoreSettingsModal({
         storeName: res.store.name,
         sector: res.store.sector,
         useBsDates: res.store.useBsDates,
+        panNumber: res.store.panNumber,
+        vatEnabled: res.store.vatEnabled,
         taxDisclaimer: res.store.taxDisclaimer,
         qrMerchantCode: res.store.qrMerchantCode,
         qrProviderLabel: res.store.qrProviderLabel,
@@ -146,12 +154,7 @@ export function StoreSettingsModal({
             <Settings className="h-4 w-4 text-teal-700" />
             Store Configuration &amp; Payment QR
           </h3>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close settings"
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-          >
+          <button type="button" onClick={onClose} aria-label="Close settings" className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -180,6 +183,14 @@ export function StoreSettingsModal({
               <label className="mb-1 block font-medium text-slate-700">Address</label>
               <input value={address} onChange={(e) => setAddress(e.target.value)} className={INPUT_CLS} />
             </div>
+            <div>
+              <label className="mb-1 block font-medium text-slate-700">PAN Number (Optional)</label>
+              <input value={panNumber} onChange={(e) => setPanNumber(e.target.value)} placeholder="601234567" className={`${INPUT_CLS} font-mono`} />
+            </div>
+            <label className="flex items-center gap-2 self-end pb-2 text-slate-700">
+              <input type="checkbox" checked={vatEnabled} onChange={(e) => setVatEnabled(e.target.checked)} className="accent-teal-700" />
+              VAT Registered (13% VAT split on receipts)
+            </label>
           </div>
 
           <div className="grid gap-4 rounded-xl border border-teal-200 bg-teal-50/40 p-4 sm:grid-cols-12">
@@ -188,31 +199,11 @@ export function StoreSettingsModal({
                 <QrCode className="h-4 w-4 text-teal-700" />
                 Dynamic Counter Payment QR
               </div>
-              <input
-                value={qrProviderLabel}
-                onChange={(e) => setQrProviderLabel(e.target.value)}
-                placeholder="Fonepay / NepalQR / eSewa"
-                className={INPUT_CLS}
-              />
-              <input
-                value={qrMerchantCode}
-                onChange={(e) => setQrMerchantCode(e.target.value)}
-                placeholder="Merchant Code or Base QR ID (e.g. NPQR:PASAL-KTM)"
-                className={`${INPUT_CLS} font-mono`}
-              />
-              <input
-                value={receiptFooter}
-                onChange={(e) => setReceiptFooter(e.target.value)}
-                placeholder="Thermal Slip Footer Message"
-                className={INPUT_CLS}
-              />
+              <input value={qrProviderLabel} onChange={(e) => setQrProviderLabel(e.target.value)} placeholder="Fonepay / NepalQR / eSewa" className={INPUT_CLS} />
+              <input value={qrMerchantCode} onChange={(e) => setQrMerchantCode(e.target.value)} placeholder="Merchant Code or Base QR ID (e.g. NPQR:PASAL-KTM)" className={`${INPUT_CLS} font-mono`} />
+              <input value={receiptFooter} onChange={(e) => setReceiptFooter(e.target.value)} placeholder="Thermal Slip Footer Message" className={INPUT_CLS} />
               <label className="flex items-center gap-2 text-slate-700">
-                <input
-                  type="checkbox"
-                  checked={useBsDates}
-                  onChange={(e) => setUseBsDates(e.target.checked)}
-                  className="accent-teal-700"
-                />
+                <input type="checkbox" checked={useBsDates} onChange={(e) => setUseBsDates(e.target.checked)} className="accent-teal-700" />
                 Print Bikram Sambat (BS) date on receipts
               </label>
             </div>
@@ -226,20 +217,13 @@ export function StoreSettingsModal({
             <div className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-[11px] text-slate-600">
               <HardDrive className="mt-0.5 h-4 w-4 shrink-0 text-teal-700" />
               <div>
-                <span className="font-semibold text-slate-800">
-                  Image Storage Policy ({data.storage.bucket} • {data.storage.region.toUpperCase()}):
-                </span>{" "}
-                External manufacturer/CDN URLs are prioritized on products to conserve bucket storage.
+                <span className="font-semibold text-slate-800">Image Storage Policy ({data.storage.bucket} · {data.storage.region.toUpperCase()}):</span> External manufacturer/CDN URLs are prioritized on products to conserve bucket storage.
               </div>
             </div>
           )}
 
           <div className="flex justify-end">
-            <button
-              type="submit"
-              disabled={saving}
-              className="rounded-lg bg-[#0f766e] px-5 py-2 font-semibold text-white hover:bg-[#115e59] disabled:opacity-50"
-            >
+            <button type="submit" disabled={saving} className="rounded-lg bg-[#0f766e] px-5 py-2 font-semibold text-white hover:bg-[#115e59] disabled:opacity-50">
               {saving ? "Saving..." : "Save Store Settings"}
             </button>
           </div>
