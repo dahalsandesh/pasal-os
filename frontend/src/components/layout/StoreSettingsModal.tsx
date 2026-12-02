@@ -4,11 +4,13 @@
  * Dynamic Store Settings, Payment QR setup, R2 storage policy readout, and
  * staff onboarding modal guarded cleanly for Store Owners.
  */
-import { HardDrive, QrCode, Settings, X } from "lucide-react";
+import { Camera, HardDrive, QrCode, Settings, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { StoreFeaturesPanel } from "@/components/layout/StoreFeaturesPanel";
 import { StoreTeamSection } from "@/components/layout/StoreTeamSection";
 import { QrCodeGraphic } from "@/components/ui/CodeGraphics";
 import { useToast } from "@/components/ui/ToastProvider";
+import { WebCameraScannerModal } from "@/components/ui/WebCameraScannerModal";
 import { apiFetch, loadStoredSession, saveStoredSession } from "@/lib/api-client";
 import { buildDynamicPaymentQrPayload } from "@/lib/qr-barcode";
 import type { StoreSector, StoreSettingsResponse, StoreSummary } from "@/lib/types";
@@ -44,6 +46,15 @@ export function StoreSettingsModal({
   const [qrAutoFillRemarks, setQrAutoFillRemarks] = useState(
     activeStore.qrAutoFillRemarks ?? true,
   );
+  const [simpleMode, setSimpleMode] = useState(activeStore.simpleMode ?? true);
+  const [enableWholesale, setEnableWholesale] = useState(
+    Boolean(activeStore.enableWholesale || activeStore.sector === "CLOTHING" || activeStore.sector === "STATIONERY"),
+  );
+  const [enableBatchExpiry, setEnableBatchExpiry] = useState(
+    Boolean(activeStore.enableBatchExpiry || activeStore.sector === "PHARMACY"),
+  );
+  const [enableStaffRoles, setEnableStaffRoles] = useState(Boolean(activeStore.enableStaffRoles));
+  const [scanningQr, setScanningQr] = useState(false);
   const [receiptFooter, setReceiptFooter] = useState(
     activeStore.receiptFooter || "Thank you for visiting!",
   );
@@ -66,6 +77,10 @@ export function StoreSettingsModal({
       setBankAccountName(res.store.bankAccountName || "");
       setBankAccountNumber(res.store.bankAccountNumber || "");
       setQrAutoFillRemarks(res.store.qrAutoFillRemarks ?? true);
+      setSimpleMode(res.store.simpleMode ?? true);
+      setEnableWholesale(Boolean(res.store.enableWholesale));
+      setEnableBatchExpiry(Boolean(res.store.enableBatchExpiry));
+      setEnableStaffRoles(Boolean(res.store.enableStaffRoles));
       setReceiptFooter(res.store.receiptFooter || "");
     } catch (err) {
       notify("error", "Settings unavailable", err instanceof Error ? err.message : undefined);
@@ -96,6 +111,10 @@ export function StoreSettingsModal({
           bankAccountName: bankAccountName.trim(),
           bankAccountNumber: bankAccountNumber.trim(),
           qrAutoFillRemarks,
+          simpleMode,
+          enableWholesale,
+          enableBatchExpiry,
+          enableStaffRoles,
           receiptFooter: receiptFooter.trim(),
         }),
       });
@@ -114,6 +133,10 @@ export function StoreSettingsModal({
         bankAccountName: res.store.bankAccountName,
         bankAccountNumber: res.store.bankAccountNumber,
         qrAutoFillRemarks: res.store.qrAutoFillRemarks,
+        simpleMode: res.store.simpleMode,
+        enableWholesale: res.store.enableWholesale,
+        enableBatchExpiry: res.store.enableBatchExpiry,
+        enableStaffRoles: res.store.enableStaffRoles,
         receiptFooter: res.store.receiptFooter,
       };
       if (session) {
@@ -168,8 +191,8 @@ export function StoreSettingsModal({
                 <option value="PHARMACY">Pharmacy / Medical</option>
                 <option value="CLOTHING">Clothing &amp; Wholesale</option>
                 <option value="STATIONERY">Stationery &amp; Books</option>
-                <option value="CAFE">Cafe / Kitchen</option>
                 <option value="LIQUOR">Liquor Store</option>
+                {sector === "CAFE" && <option value="CAFE">Cafe (Legacy)</option>}
               </select>
             </div>
             <div>
@@ -202,7 +225,13 @@ export function StoreSettingsModal({
                 <input value={bankAccountName} onChange={(e) => setBankAccountName(e.target.value)} placeholder="Account Holder Name" className={INPUT_CLS} />
                 <input value={bankAccountNumber} onChange={(e) => setBankAccountNumber(e.target.value)} placeholder="Account No / Wallet ID" className={`${INPUT_CLS} font-mono`} />
               </div>
-              <input value={qrMerchantCode} onChange={(e) => setQrMerchantCode(e.target.value)} placeholder="Paste official Fonepay/NepalPay EMVCo QR string (000201...) or scan from Mobile App" className={`${INPUT_CLS} font-mono`} />
+              <div className="flex gap-1.5">
+                <input value={qrMerchantCode} onChange={(e) => setQrMerchantCode(e.target.value)} placeholder="Paste official Fonepay/NepalPay EMVCo QR (000201...) or scan standee" className={`${INPUT_CLS} font-mono`} />
+                <button type="button" onClick={() => setScanningQr(true)} title="Scan standee QR with camera" className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-teal-300 bg-white px-2.5 py-2 text-[11px] font-semibold text-teal-800 hover:bg-teal-50">
+                  <Camera className="h-3.5 w-3.5" />
+                  Scan
+                </button>
+              </div>
               <input value={receiptFooter} onChange={(e) => setReceiptFooter(e.target.value)} placeholder="Thermal Slip Footer Message" className={INPUT_CLS} />
               <div className="flex flex-wrap gap-4">
                 <label className="flex items-center gap-1.5 text-slate-700">
@@ -221,7 +250,18 @@ export function StoreSettingsModal({
             </div>
           </div>
 
-          {data?.storage && (
+          <StoreFeaturesPanel
+            simpleMode={simpleMode}
+            enableWholesale={enableWholesale}
+            enableBatchExpiry={enableBatchExpiry}
+            enableStaffRoles={enableStaffRoles}
+            onSimpleMode={setSimpleMode}
+            onEnableWholesale={setEnableWholesale}
+            onEnableBatchExpiry={setEnableBatchExpiry}
+            onEnableStaffRoles={setEnableStaffRoles}
+          />
+
+          {data?.storage && !simpleMode && (
             <div className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-[11px] text-slate-600">
               <HardDrive className="mt-0.5 h-4 w-4 shrink-0 text-teal-700" />
               <div>
@@ -237,8 +277,20 @@ export function StoreSettingsModal({
           </div>
         </form>
 
-        <StoreTeamSection members={data?.members ?? []} onAdded={() => void loadSettings()} />
+        {enableStaffRoles && <StoreTeamSection members={data?.members ?? []} onAdded={() => void loadSettings()} />}
       </div>
+      {scanningQr && (
+        <WebCameraScannerModal
+          title="Scan Shop Fonepay / Bank QR"
+          subtitle="Hold your shop standee QR in front of the iPhone, Mac, or webcam."
+          onDetected={(code) => {
+            setQrMerchantCode(code);
+            setScanningQr(false);
+            notify("success", "Standee QR captured", "Save Store Settings to apply.");
+          }}
+          onClose={() => setScanningQr(false)}
+        />
+      )}
     </div>
   );
 }

@@ -77,7 +77,10 @@ fun ScannerWorkspaceScreen(
     state.showReceiptDialog ||
     state.showQrSetupDialog
   val storeName = state.activeStore?.storeName ?: "PasalOS"
-  val isPharmacy = state.activeStore?.sector == "PHARMACY"
+  val isPharmacy = state.activeStore?.enableBatchExpiry == true || state.activeStore?.sector == "PHARMACY"
+  val isWholesaleEnabled = state.activeStore?.enableWholesale == true ||
+    state.activeStore?.sector == "CLOTHING" ||
+    state.activeStore?.sector == "STATIONERY"
   val isFastWebMode = state.appProfile == MobileAppProfile.FAST_WEB_SCAN
   val visibleTabs = if (isFastWebMode) listOf(MobileWorkflowMode.WEB_BRIDGE) else MobileWorkflowMode.entries
 
@@ -136,12 +139,25 @@ fun ScannerWorkspaceScreen(
                 Text(state.flashMode.label, color = TextPrimary, fontSize = 10.sp, fontWeight = FontWeight.Medium)
               }
             }
-            IconButton(onClick = viewModel::toggleHoldMode) {
-              Icon(
-                if (state.isHoldLocked) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
-                contentDescription = "Hold",
-                tint = TextPrimary,
-              )
+            Surface(
+              onClick = viewModel::toggleCameraStandby,
+              color = if (state.isCameraStandby) MutedSurface else BrandTealSoft,
+              shape = RoundedCornerShape(8.dp),
+              border = BorderStroke(1.dp, if (state.isCameraStandby) BorderSlate else BrandTeal),
+            ) {
+              Row(modifier = Modifier.padding(horizontal = 7.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                  if (state.isCameraStandby) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                  contentDescription = "Camera Power",
+                  tint = if (state.isCameraStandby) TextSecondary else BrandTeal,
+                )
+                Text(
+                  if (state.isCameraStandby) "Cam Off" else "Cam On",
+                  color = if (state.isCameraStandby) TextSecondary else BrandTeal,
+                  fontSize = 10.sp,
+                  fontWeight = FontWeight.SemiBold,
+                )
+              }
             }
             IconButton(onClick = viewModel::signOut) {
               Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = "Sign Out", tint = TextSecondary)
@@ -183,6 +199,7 @@ fun ScannerWorkspaceScreen(
           customers = state.customers,
           busy = state.actionBusy,
           onCollectUdharo = viewModel::collectCustomerUdharo,
+          onCreateCustomer = viewModel::createCustomer,
         )
       }
     } else {
@@ -274,12 +291,15 @@ fun ScannerWorkspaceScreen(
         MobileWorkflowMode.CHECKOUT -> CheckoutBottomPanel(
           cart = state.cart,
           priceTier = state.priceTier,
+          showWholesaleToggle = isWholesaleEnabled,
+          discountAmount = state.discountAmount,
           autoShowReceipt = state.autoShowReceipt,
           hasLastReceipt = state.lastCompletedReceipt != null,
           customers = state.customers,
           selectedCustomerId = state.selectedCustomerId,
           busy = state.actionBusy,
           onSetPriceTier = viewModel::setPriceTier,
+          onSetDiscount = viewModel::setCheckoutDiscount,
           onToggleAutoShowReceipt = viewModel::toggleAutoShowReceipt,
           onOpenLastReceipt = viewModel::openLastReceipt,
           onOpenQrSetup = viewModel::openQrSetupDialog,
@@ -345,6 +365,7 @@ fun ScannerWorkspaceScreen(
     StockInModalDialog(
       lookup = lookup,
       isPharmacy = isPharmacy,
+      showWholesaleFields = isWholesaleEnabled,
       suppliers = state.suppliers,
       existingProducts = state.products,
       busy = state.actionBusy,
@@ -363,6 +384,7 @@ fun ScannerWorkspaceScreen(
       store = state.activeStore,
       cart = state.cart,
       priceTier = state.priceTier,
+      discountAmount = state.discountAmount,
       busy = state.actionBusy,
       onConfirmPaid = viewModel::confirmQrCheckout,
       onOpenQrSetup = {

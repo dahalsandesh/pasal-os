@@ -26,6 +26,10 @@ const UpdateStoreSchema = z.object({
   bankAccountName: z.string().max(120).optional(),
   bankAccountNumber: z.string().max(80).optional(),
   qrAutoFillRemarks: z.boolean().optional(),
+  simpleMode: z.boolean().optional(),
+  enableWholesale: z.boolean().optional(),
+  enableBatchExpiry: z.boolean().optional(),
+  enableStaffRoles: z.boolean().optional(),
   receiptFooter: z.string().max(240).optional(),
 });
 

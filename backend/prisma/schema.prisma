@@ -48,6 +48,7 @@ enum MovementType {
   SALE
   VOID_RETURN
   STOCK_IN
+  PURCHASE_RETURN
   ADJUSTMENT
 }
 
@@ -95,6 +96,10 @@ model Store {
   bankAccountName   String              @default("")
   bankAccountNumber String              @default("")
   qrAutoFillRemarks Boolean             @default(true)
+  simpleMode        Boolean             @default(true)
+  enableWholesale   Boolean             @default(false)
+  enableBatchExpiry Boolean             @default(false)
+  enableStaffRoles  Boolean             @default(false)
   receiptFooter     String              @default("Thank you for shopping with us!")
   nextInvoiceSeq  Int                 @default(1)
   createdAt       DateTime            @default(now())

@@ -18,7 +18,6 @@ const SECTORS: Array<{ value: StoreSector; title: string; subtitle: string }> = 
   { value: "CLOTHING", title: "Clothing & Wholesale", subtitle: "Size/color lots, pack sets & wholesale tiers" },
   { value: "STATIONERY", title: "Stationery & Books", subtitle: "Box/dozen retail & school supply wholesale" },
   { value: "LIQUOR", title: "Beverages & Liquor", subtitle: "Bottle/case stock & supplier khata" },
-  { value: "CAFE", title: "Cafe & Restaurant", subtitle: "Open table tabs & kitchen quick-grid" },
   { value: "GENERAL", title: "General Retail", subtitle: "Flexible retail inventory & ledger" },
 ];
 

@@ -3,7 +3,9 @@ name: PR Review & Governance Gate
 on:
   pull_request:
     branches: [main]
-    types: [opened, edited, synchronize, reopened]
+    types: [opened, synchronize, reopened]
+  pull_request_review:
+    types: [submitted]
 
 concurrency:
   group: pr-gate-${{ github.event.pull_request.number }}
@@ -16,6 +18,7 @@ permissions:
 jobs:
   pr-checklist-gate:
     name: PR Review Checklist Gate
+    if: github.event.pull_request.base.ref == 'main'
     runs-on: ubuntu-latest
     steps:
       - name: Auto-label PR by changed modules
