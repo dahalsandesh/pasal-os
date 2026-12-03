@@ -1,7 +1,7 @@
 # Cloudflare + Render + Aiven Production Setup Guide
 
 ## 1. Aiven PostgreSQL (Database)
-- Verify service status is **Running** (green) in Aiven Console (`pasal-os-dahalsandesh55-cbd3.d.aivencloud.com` must resolve cleanly).
+- Verify service status is **Running** (green) in Aiven Console (`<your-aiven-host>.aivencloud.com` must resolve cleanly).
 - Append `&connection_limit=5` to your URI (`...sslmode=require&connection_limit=5`) to stay comfortably inside Aiven Free Tier's `20` total connection limit.
 
 ## 2. Render Backend Service (`Docker` OR `Node`)
@@ -27,11 +27,11 @@ If using **Language: `Docker`** in Render Web Service setup (recommended—uses 
 **Render Environment Variables (`Key` -> `Value`):**
 - `NODE_ENV` = `production`
 - `PORT` = `10000`
-- `DATABASE_URL` = `postgres://avnadmin:<PASSWORD>@pasal-os-dahalsandesh55-cbd3.d.aivencloud.com:24889/defaultdb?sslmode=require&connection_limit=5`
+- `DATABASE_URL` = `postgres://avnadmin:<PASSWORD>@<your-aiven-host>.aivencloud.com:24889/defaultdb?sslmode=require&connection_limit=5`
 - `JWT_ACCESS_SECRET` = *(32+ random hex/characters)*
 - `JWT_REFRESH_SECRET` = *(different 32+ random hex/characters)*
 - `CORS_ORIGIN` = `https://<your-cloudflare-domain>,http://localhost:3000`
-- `SUPERADMIN_EMAILS` = `dahalsandesh55@gmail.com`
+- `SUPERADMIN_EMAILS` = `<your-admin-email>@example.com`
 - `EMAIL_ENABLED` = `false`
 - `OPEN_FOOD_FACTS_TIMEOUT_MS` = `1200`
 

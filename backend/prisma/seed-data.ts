@@ -252,8 +252,8 @@ export const DEMO_STORES: SeedStoreSpec[] = [
     ],
   },
   {
-    email: "dahalsandesh55@gmail.com",
-    ownerName: "Sandesh Dahal",
+    email: "general@pasalos.np",
+    ownerName: "Binod Maharjan",
     storeName: "Patan Flagship General Mart",
     sector: "GENERAL",
     phone: "9841000001",
@@ -265,7 +265,6 @@ export const DEMO_STORES: SeedStoreSpec[] = [
     bankAccountNumber: "01100175001001",
     enableBatchExpiry: true,
     enableWholesale: true,
-    isSuperadmin: true,
     products: [
       { sku: "GN-001", barcode: "8901491101837", name: "Lay's Classic Salted 50g", category: "Snacks", costPrice: "38.00", sellingPrice: "50.00", wholesalePrice: "43.00", totalStock: "90.00", imageUrl: IMG.laysSalt, batches: [{ batchNumber: "GN-L01", offsetDays: 95, qty: "90.00", cost: "38.00" }] },
       { sku: "GN-002", barcode: "8901764012273", name: "Coca-Cola Classic 750ml", category: "Beverages", baseUnit: "bottle", costPrice: "78.00", sellingPrice: "100.00", wholesalePrice: "88.00", totalStock: "24.00", imageUrl: IMG.coke, batches: [{ batchNumber: "GN-C02", offsetDays: 110, qty: "24.00", cost: "78.00" }] },
