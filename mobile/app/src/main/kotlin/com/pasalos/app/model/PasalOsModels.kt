@@ -9,7 +9,7 @@ enum class MobileWorkflowMode(val label: String) {
   CHECKOUT("Checkout"),
   STOCK_IN("Stock-In"),
   WEB_BRIDGE("Web POS"),
-  KHATA("Khata & Today"),
+  KHATA("Ledger"),
 }
 
 /**

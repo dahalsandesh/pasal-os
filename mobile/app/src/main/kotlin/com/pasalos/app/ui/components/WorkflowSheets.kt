@@ -261,7 +261,7 @@ fun CheckoutBottomPanel(
               enabled = !busy,
               modifier = Modifier.weight(1f),
               border = BorderStroke(1.dp, BrandTeal),
-            ) { Text("Udharo", color = BrandTeal, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
+            ) { Text("Credit", color = BrandTeal, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
           }
         }
       }

@@ -82,12 +82,12 @@ export default function FinancePage() {
           paidFromDrawer: true,
         }),
       });
-      notify("success", "Kharcha logged", `${expTitle.trim()} (NPR ${expAmount})`);
+      notify("success", "Expense recorded", `${expTitle.trim()} (NPR ${expAmount})`);
       setExpTitle("");
       setExpAmount("");
       void loadFinance(store);
     } catch (err) {
-      notify("error", "Expense failed", err instanceof Error ? err.message : "Could not log expense");
+      notify("error", "Expense failed", err instanceof Error ? err.message : "Could not record expense");
     }
   };
 
@@ -122,12 +122,12 @@ export default function FinancePage() {
               <KpiCard
                 label={t("net_profit")}
                 value={`NPR ${metrics.todayNetProfit}`}
-                sub={`Kharcha: NPR ${metrics.todayExpenses}`}
+                sub={`Expenses: NPR ${metrics.todayExpenses}`}
                 accent="text-emerald-700"
               />
             ) : (
               <KpiCard
-                label="Today Kharcha"
+                label="Today's Expenses"
                 value={`NPR ${metrics.todayExpenses}`}
                 sub={`Expiring 30d: ${metrics.expiringSoonCount}`}
               />

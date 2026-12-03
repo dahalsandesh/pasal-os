@@ -4,9 +4,8 @@
  * Searchable POS item grid pairing USB barcode wedge input with clean clickable cards.
  */
 import { Barcode, Camera, Search } from "lucide-react";
-import { useState, type RefObject } from "react";
+import type { RefObject } from "react";
 import { ProductThumb } from "@/components/ui/CodeGraphics";
-import { WebCameraScannerModal } from "@/components/ui/WebCameraScannerModal";
 import type { PriceTier, ProductItem, StoreSector } from "@/lib/types";
 
 export function PosProductGrid({
@@ -20,6 +19,7 @@ export function PosProductGrid({
   onQueryChange,
   onBarcodeChange,
   onBarcodeSubmit,
+  onOpenCam,
   onSelectProduct,
 }: {
   sector: StoreSector | undefined;
@@ -32,9 +32,9 @@ export function PosProductGrid({
   onQueryChange: (v: string) => void;
   onBarcodeChange: (v: string) => void;
   onBarcodeSubmit: (code: string) => void;
+  onOpenCam: () => void;
   onSelectProduct: (p: ProductItem) => void;
 }) {
-  const [camOpen, setCamOpen] = useState(false);
 
   const filtered = products.filter((p) => {
     if (!query.trim()) {
@@ -70,7 +70,7 @@ export function PosProductGrid({
           />
           <button
             type="button"
-            onClick={() => setCamOpen(true)}
+            onClick={onOpenCam}
             title="Scan with Phone / Mac Camera"
             className="inline-flex shrink-0 items-center gap-1 rounded-md border border-teal-200 bg-teal-50 px-2 py-1 text-[11px] font-semibold text-teal-800 hover:bg-teal-100"
           >
@@ -144,16 +144,6 @@ export function PosProductGrid({
             );
           })}
         </div>
-      )}
-      {camOpen && (
-        <WebCameraScannerModal
-          title="Scan Item Barcode"
-          onDetected={(code) => {
-            setCamOpen(false);
-            onBarcodeSubmit(code);
-          }}
-          onClose={() => setCamOpen(false)}
-        />
       )}
     </div>
   );

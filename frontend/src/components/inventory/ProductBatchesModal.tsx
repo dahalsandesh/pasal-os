@@ -4,8 +4,9 @@
  * Pharmacy FEFO batch inspector supporting batch expiry checks and clean
  * expired/damaged batch write-offs via /products/:id/adjust-stock/.
  */
-import { Trash2, X } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { ModalFrame } from "@/components/ui/ModalFrame";
 import { useToast } from "@/components/ui/ToastProvider";
 import { apiFetch } from "@/lib/api-client";
 import type { BatchItem, ProductItem } from "@/lib/types";
@@ -66,31 +67,18 @@ export function ProductBatchesModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
-        <div className="mb-4 flex items-start justify-between gap-3">
-          <div>
-            <h3 className="text-base font-semibold text-slate-900">{product.name}</h3>
-            <p className="mt-0.5 text-xs text-slate-500">
-              FEFO Deduction Order (Earliest Non-Expired First)
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close modal"
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        {loading ? (
-          <p className="py-8 text-center text-xs text-slate-500">Loading batches...</p>
-        ) : batches.length === 0 ? (
-          <p className="py-8 text-center text-xs text-slate-500">No batch records logged.</p>
-        ) : (
-          <div className="max-h-72 space-y-2.5 overflow-y-auto text-xs">
+    <ModalFrame
+      maxWidth="md"
+      title={product.name}
+      subtitle="FEFO Deduction Order (Earliest Non-Expired First)"
+      onClose={onClose}
+    >
+      {loading ? (
+        <p className="py-8 text-center text-xs text-slate-500">Loading batches...</p>
+      ) : batches.length === 0 ? (
+        <p className="py-8 text-center text-xs text-slate-500">No batch records logged.</p>
+      ) : (
+        <div className="space-y-2.5 text-xs">
             {batches.map((b) => {
               const expired = new Date(b.expiryDate) < new Date();
               const remaining = Number(b.quantityRemaining);
@@ -128,9 +116,8 @@ export function ProductBatchesModal({
                 </div>
               );
             })}
-          </div>
-        )}
-      </div>
-    </div>
+        </div>
+      )}
+    </ModalFrame>
   );
 }

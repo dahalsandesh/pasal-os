@@ -30,19 +30,29 @@ PasalOS stores (`Store` in `backend/prisma/schema.prisma`) auto-configure clean 
 - **Damage / Expiry Write-Off (`inventory-adjust.service.ts`):** Atomically deducts `EXPIRED`, `DAMAGED`, `COLD_CHAIN`, or `AUDIT` stock with `ADJUSTMENT` movements.
 - **Supplier Purchase Return (`purchase-return.service.ts`, `POST /api/v1/inventory/purchase-return/`):** Atomically deducts product + batch stock, writes a `PURCHASE_RETURN` `StockMovement`, and lowers `Supplier.payableBalance` cleanly for expired medicines or defective wholesale lots.
 
-### 2.3 Cross-Platform Scanning & Dynamic EMVCo QR
-- **iOS / Mac / Browser PWA (`WebCameraScannerModal.tsx`):** Uses `@zxing/browser` WebRTC constraints (`facingMode: "environment"`) for 1D product barcodes in `/pos` & `/inventory` plus 2D shop Fonepay/NepalPay standee QR capture in `StoreSettingsModal`.
+### 2.3 Cross-Platform Scanning, Photos & Dynamic EMVCo QR
+- **iOS / Mac / Browser PWA (`WebCameraScannerModal.tsx`, `FloatingQuickActions.tsx`):** Uses `@zxing/browser` WebRTC (`facingMode: "environment"`) with continuous **Multi-Scan** mode on `/pos`, thumb-reachable floating quick-scan docks on `/pos` and `/inventory`, and smart barcode routing on `/inventory` (existing SKU → Stock-In modal; unknown barcode → Create/Link modal).
+- **Direct Product Photo Capture (`ImagePickerField.tsx`):** Compresses phone camera shots or gallery photos in-browser via HTML5 `<canvas>` (`<= 200px`, ~4–12 KB WebP/JPEG data URI) and accepts safe raster `data:image/*;base64` or `http(s)://` URLs cleanly without manual URL hunting.
+- **Single-Scroll Modals & Isolated Thermal Printing (`ModalFrame.tsx`, `globals.css`):** Unified bounded `90dvh` modals eliminate nested double-scrollbars, while `@media print` `.print-target` isolation prints 58mm/80mm receipts and sticker sheets cleanly without background page overlap.
 - **Android Power & Socket Discipline (`MainViewModel.kt`, `MainActivity.kt`):**
-  - `OkHttp WebSocket` connects **only** when `appProfile == FAST_WEB_SCAN` or `workflowMode == WEB_BRIDGE`, and closes immediately with `code = 1000` (no 4s reconnect loop) when switching back to standalone `Phone POS` tabs or backgrounding (`onStop`).
+  - `OkHttp WebSocket` connects **only** when `appProfile == FAST_WEB_SCAN` or `workflowMode == WEB_BRIDGE`, and closes immediately with `code = 1000` (no 4s reconnect loop) when switching back to standalone `Phone POS` tabs or backgrounding (`onStop`), refreshing context & JWT cleanly on `onStart`.
   - Camera hardware unbinds immediately on `onStop` and enters idle standby after `15_000ms` without barcode activity, plus manual `Cam On / Cam Off` header toggle.
 - **EMVCo Dynamic QR (`qr-barcode.ts`, `EmvQrBuilder.kt`):** Re-encodes authentic `000201...` Fonepay/NepalPay payloads preserving Tags `26–51`, setting Tag `01=12`, injecting Tag `54` amount, optionally including Tag `62` remarks per `qrAutoFillRemarks`, and recomputing Tag `63` CRC-16/CCITT.
 
 ### 2.4 Auth Stability
-- Access JWT defaults to `12h` (`backend/src/config/env.ts`); mobile `PasalOsApiClient` serializes `/auth/refresh/` with a `Mutex` and clears session **only** on HTTP `401`/`403` (never on transient `502`/`503` wakeups).
+- Access JWT defaults to `12h` (`backend/src/config/env.ts`); both mobile `PasalOsApiClient` and web `api-client.ts` clear sessions **only** on HTTP `401`/`403` from `/auth/refresh/` (never on transient `502`/`503` wakeups).
 
 ---
 
-## 3. Honest Real-World Comparison & Deferred Scope
+## 3. Verified Operational Flows
+1. **Web-Only (Desktop, Mac, iPhone Safari, Android Chrome):** POS billing via continuous camera multi-scan, click grid, or USB scanner; Inventory scan-to-restock/create; in-browser photo capture; Party Ledger (Receivable/Payable); Day Shift close; WhatsApp + isolated 58mm/80mm print receipts.
+2. **Android App-Only:** Standalone Phone POS (CameraX + ML Kit barcode scan, Cash/Dynamic EMVCo QR/Credit checkout, Catalog picker, Stock-In with batches, Accounts Receivable collection, and Android `PrintManager` / share receipts).
+3. **Combined Web + Phone Bridge:** Phone pairs to Web POS over WebSocket (`scan_push`, `cart_sync`, `remote_action`) and streams scanned barcodes + remote checkout/QR commands directly to desktop browser + `/pos/display`.
+4. **Hardware USB Scanner & Printer:** Global keyboard-wedge listener (`usePosKeyboard.ts`) on `/pos` and `/inventory` accepts fast HID scanner bursts without focusing input fields; CSS `@media print` `.print-target` outputs clean 58mm/80mm thermal bills and Code-128B/QR label sheets.
+
+---
+
+## 4. Honest Real-World Comparison & Deferred Scope
 
 - **Best fit today:** Self-hosted shop laptop/PC or small friend-group cloud workspace running **Kirana, General Retail, Stationery, Clothing Wholesale, or Pharmacy** across Desktop + USB Scanner, iPhone Safari PWA, and Android Phone POS.
 - **Deferred (Not Implemented in `v1.3.0`):**

@@ -240,7 +240,10 @@ export async function createStoreProduct(params: {
       });
     }
 
-    return product;
+    return tx.product.findUniqueOrThrow({
+      where: { id: product.id },
+      include: { batches: true },
+    });
   });
 
   return serializeProduct(created, params.role);

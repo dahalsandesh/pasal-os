@@ -200,7 +200,7 @@ fun KhataAndTodayPanel(
         border = BorderStroke(1.dp, BorderSlate),
       ) {
         Column(modifier = Modifier.padding(12.dp)) {
-          Text("Total Udharo", color = TextSecondary, fontSize = 11.sp)
+          Text("Total Receivable", color = TextSecondary, fontSize = 11.sp)
           Text("NPR ${metrics?.totalCustomerUdharo ?: "0.00"}", color = Color(0xFFB45309), fontWeight = FontWeight.Bold, fontSize = 16.sp)
           Text("Low stock: ${metrics?.lowStockCount ?: 0}", color = TextSecondary, fontSize = 10.sp)
         }
@@ -212,7 +212,7 @@ fun KhataAndTodayPanel(
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-      Text("Customer Udharo Ledger (${customers.size})", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+      Text("Accounts Receivable (${customers.size})", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
       OutlinedButton(
         onClick = { addCustOpen = true },
         border = BorderStroke(1.dp, BrandTeal),
@@ -233,7 +233,7 @@ fun KhataAndTodayPanel(
           ) {
             Column(modifier = Modifier.weight(1f)) {
               Text(cust.name, color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-              Text("Due: NPR ${cust.creditBalance}", color = if (due > 0) Color(0xFFB45309) else TextSecondary, fontSize = 12.sp)
+              Text("Receivable: NPR ${cust.creditBalance}", color = if (due > 0) Color(0xFFB45309) else TextSecondary, fontSize = 12.sp)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
               if (due > 0 && cust.whatsappReminderUrl.isNotBlank()) {
@@ -249,7 +249,7 @@ fun KhataAndTodayPanel(
                   onClick = { settlingCust = cust; settleAmount = cust.creditBalance },
                   enabled = !busy,
                   colors = ButtonDefaults.buttonColors(containerColor = BrandTeal, contentColor = Color.White),
-                ) { Text("Collect", fontSize = 11.sp) }
+                ) { Text("Receive", fontSize = 11.sp) }
               }
             }
           }
@@ -262,7 +262,7 @@ fun KhataAndTodayPanel(
     AlertDialog(
       onDismissRequest = { settlingCust = null },
       containerColor = CardSurface,
-      title = { Text("Collect Udharo: ${target.name}", color = TextPrimary, fontWeight = FontWeight.Bold) },
+      title = { Text("Receive Payment: ${target.name}", color = TextPrimary, fontWeight = FontWeight.Bold) },
       text = {
         OutlinedTextField(
           value = settleAmount,
@@ -287,7 +287,7 @@ fun KhataAndTodayPanel(
     AlertDialog(
       onDismissRequest = { addCustOpen = false },
       containerColor = CardSurface,
-      title = { Text("Add Udharo Customer", color = TextPrimary, fontWeight = FontWeight.Bold) },
+      title = { Text("Add Customer Account", color = TextPrimary, fontWeight = FontWeight.Bold) },
       text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
           OutlinedTextField(value = newCustName, onValueChange = { newCustName = it }, label = { Text("Customer Name") }, singleLine = true)

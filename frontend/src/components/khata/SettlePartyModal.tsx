@@ -1,10 +1,10 @@
 "use client";
 
 /**
- * Settlement modal for Customer Udharo collections and Supplier Sahuji payables.
+ * Settlement modal for Accounts Receivable (Customer receipts) and Accounts Payable (Supplier payments).
  */
-import { X } from "lucide-react";
 import { useState } from "react";
+import { ModalFrame } from "@/components/ui/ModalFrame";
 import { useToast } from "@/components/ui/ToastProvider";
 import { apiFetch } from "@/lib/api-client";
 
@@ -45,8 +45,8 @@ export function SettlePartyModal({
       });
       notify(
         "success",
-        kind === "customer" ? "Udharo collected" : "Supplier paid",
-        `${partyName} settled NPR ${amount} via ${paymentMethod === "CASH" ? "Cash" : "QR"}`,
+        kind === "customer" ? "Customer payment recorded" : "Supplier payment recorded",
+        `${partyName} settled NPR ${amount} via ${paymentMethod === "CASH" ? "Cash" : "Bank/QR"}`,
       );
       onSettled();
     } catch (err) {
@@ -59,83 +59,57 @@ export function SettlePartyModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
-        <div className="mb-4 flex items-start justify-between gap-3">
-          <div>
-            <h3 className="text-base font-semibold text-slate-900">
-              {kind === "customer" ? "Collect Customer Udharo" : "Pay Supplier Sahuji"}
-            </h3>
-            <p className="mt-0.5 text-xs text-slate-500">
-              {partyName} • Due: <span className="font-mono font-semibold">NPR {currentBalance}</span>
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close modal"
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-          >
-            <X className="h-4 w-4" />
+    <ModalFrame
+      maxWidth="sm"
+      title={kind === "customer" ? "Receive Customer Payment" : "Record Supplier Payment"}
+      subtitle={`${partyName} • Balance: NPR ${currentBalance}`}
+      footer={
+        <div className="flex justify-end gap-2 text-xs">
+          <button type="button" onClick={onClose} className="rounded-lg border border-slate-300 bg-white px-4 py-2 font-medium text-slate-700 hover:bg-slate-50">
+            Cancel
+          </button>
+          <button type="submit" form="settle-party-form" disabled={saving} className="rounded-lg bg-[#0f766e] px-4 py-2 font-semibold text-white hover:bg-[#115e59] disabled:opacity-50">
+            {saving ? "Recording..." : "Confirm Payment"}
           </button>
         </div>
-
-        <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
-          <div>
-            <label className="mb-1 block font-medium text-slate-700">Amount (NPR)</label>
-            <input
-              required
-              type="number"
-              step="0.01"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              placeholder="Amount (NPR)"
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono tabular-nums text-slate-900 outline-none focus:border-teal-600 focus:ring-1 focus:ring-teal-600"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block font-medium text-slate-700">Payment Mode</label>
-            <select
-              value={paymentMethod}
-              onChange={(e) => setPaymentMethod(e.target.value as "CASH" | "QR_DIGITAL")}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 outline-none focus:border-teal-600 focus:ring-1 focus:ring-teal-600"
-            >
-              <option value="CASH">Cash Drawer</option>
-              <option value="QR_DIGITAL">Fonepay / Bank QR</option>
-            </select>
-          </div>
-          <div>
-            <label className="mb-1 block font-medium text-slate-700">Note (Optional)</label>
-            <input
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Receipt or cheque reference"
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 outline-none focus:border-teal-600 focus:ring-1 focus:ring-teal-600"
-            />
-          </div>
-          {error && (
-            <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-rose-700">
-              {error}
-            </div>
-          )}
-          <div className="flex justify-end gap-2 pt-1">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-lg border border-slate-300 bg-white px-4 py-2 font-medium text-slate-700 hover:bg-slate-50"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="rounded-lg bg-[#0f766e] px-4 py-2 font-semibold text-white hover:bg-[#115e59] disabled:opacity-50"
-            >
-              {saving ? "Recording..." : "Confirm Payment"}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+      }
+      onClose={onClose}
+    >
+      <form id="settle-party-form" onSubmit={handleSubmit} className="space-y-3.5 text-xs">
+        <div>
+          <label className="mb-1 block font-medium text-slate-700">Amount (NPR)</label>
+          <input
+            required
+            type="number"
+            step="0.01"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            placeholder="Amount (NPR)"
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono tabular-nums text-slate-900 outline-none focus:border-teal-600 focus:ring-1 focus:ring-teal-600"
+          />
+        </div>
+        <div>
+          <label className="mb-1 block font-medium text-slate-700">Payment Method</label>
+          <select
+            value={paymentMethod}
+            onChange={(e) => setPaymentMethod(e.target.value as "CASH" | "QR_DIGITAL")}
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 outline-none focus:border-teal-600 focus:ring-1 focus:ring-teal-600"
+          >
+            <option value="CASH">Cash Drawer</option>
+            <option value="QR_DIGITAL">Fonepay / Bank QR</option>
+          </select>
+        </div>
+        <div>
+          <label className="mb-1 block font-medium text-slate-700">Reference Note (Optional)</label>
+          <input
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="Receipt, bank ref, or cheque #"
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 outline-none focus:border-teal-600 focus:ring-1 focus:ring-teal-600"
+          />
+        </div>
+        {error && <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-rose-700">{error}</div>}
+      </form>
+    </ModalFrame>
   );
 }

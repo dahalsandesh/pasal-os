@@ -139,15 +139,17 @@ async function refreshSession(refreshToken: string): Promise<boolean> {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ refreshToken }),
     });
-    if (!res.ok) {
+    if (res.status === 401 || res.status === 403) {
       saveStoredSession(null);
+      return false;
+    }
+    if (!res.ok) {
       return false;
     }
     const next = (await res.json()) as AuthSession;
     saveStoredSession(next);
     return true;
   } catch {
-    saveStoredSession(null);
     return false;
   }
 }

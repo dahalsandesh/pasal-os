@@ -92,9 +92,9 @@ export function DayShiftCard({
               <div className="mt-0.5 font-bold text-teal-700">NPR {activeShift.expectedCash}</div>
             </div>
             <div className="text-slate-600">Cash Sales: {activeShift.cashSales}</div>
-            <div className="text-slate-600">Udharo Cash: {activeShift.cashUdharoCollected}</div>
-            <div className="text-rose-600">Drawer Kharcha: -{activeShift.cashExpenses}</div>
-            <div className="text-rose-600">Supplier Paid: -{activeShift.cashSupplierPayments}</div>
+            <div className="text-slate-600">Receivables Collected: {activeShift.cashUdharoCollected}</div>
+            <div className="text-rose-600">Drawer Expenses: -{activeShift.cashExpenses}</div>
+            <div className="text-rose-600">Supplier Payments: -{activeShift.cashSupplierPayments}</div>
           </div>
 
           <form onSubmit={handleClose} className="flex gap-2">

@@ -22,6 +22,23 @@ import {
 } from "./inventory.service.js";
 import { updateStoreProduct } from "./inventory-update.service.js";
 
+const SAFE_IMAGE_URL_RE = /^https?:\/\/.+/i;
+const SAFE_DATA_IMAGE_RE = /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/;
+
+const imageUrlField = z
+  .string()
+  .max(45000)
+  .refine(
+    (v) => {
+      const trimmed = v.trim();
+      if (!trimmed) return true;
+      if (trimmed.length <= 500 && SAFE_IMAGE_URL_RE.test(trimmed)) return true;
+      return SAFE_DATA_IMAGE_RE.test(trimmed);
+    },
+    "Image must be an http(s) URL or compressed PNG/JPEG/WebP image",
+  )
+  .optional();
+
 const ProductCreateSchema = z.object({
   barcode: z.string().max(128).nullable().optional(),
   sku: z.string().max(80).optional(),
@@ -40,11 +57,7 @@ const ProductCreateSchema = z.object({
   rackLocation: z.string().max(80).optional(),
   genericComposition: z.string().max(160).optional(),
   manufacturer: z.string().max(120).optional(),
-  imageUrl: z
-    .string()
-    .max(500)
-    .refine((v) => !v.trim() || /^https?:\/\//i.test(v.trim()), "Image URL must start with http:// or https://")
-    .optional(),
+  imageUrl: imageUrlField,
   initialBatchNumber: z.string().max(80).nullable().optional().transform((v) => v ?? undefined),
   initialExpiryDate: z.string().nullable().optional().transform((v) => v ?? undefined),
 });
