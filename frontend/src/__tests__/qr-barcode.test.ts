@@ -28,6 +28,9 @@ describe("Dynamic Payment QR & Code-128 Barcode Generators", () => {
     const enKeys = Object.keys(DICTIONARY.en).sort();
     const neKeys = Object.keys(DICTIONARY.ne).sort();
     expect(neKeys).toEqual(enKeys);
+    expect(DICTIONARY.en.nav_khata).toBe("Party Ledger");
+    expect(DICTIONARY.en.cust_udharo).toBe("Customers (Receivable)");
+    expect(DICTIONARY.en.sup_sahuji).toBe("Suppliers (Payable)");
     expect(DICTIONARY.ne.udharo).toBe("उधारो");
   });
 

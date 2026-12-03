@@ -48,10 +48,10 @@ jobs:
             echo "docker=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if echo "$CHANGED" | grep -qE '^(\.github/|backend/)'; then echo "backend=true" >> "$GITHUB_OUTPUT"; else echo "backend=false" >> "$GITHUB_OUTPUT"; fi
-          if echo "$CHANGED" | grep -qE '^(\.github/|frontend/|wrangler\.toml|package\.json)'; then echo "frontend=true" >> "$GITHUB_OUTPUT"; else echo "frontend=false" >> "$GITHUB_OUTPUT"; fi
-          if echo "$CHANGED" | grep -qE '^(\.github/|mobile/)'; then echo "mobile=true" >> "$GITHUB_OUTPUT"; else echo "mobile=false" >> "$GITHUB_OUTPUT"; fi
-          if echo "$CHANGED" | grep -qE '^(\.github/|docker-compose\.yml|infra/|backend/Dockerfile|frontend/Dockerfile)'; then echo "docker=true" >> "$GITHUB_OUTPUT"; else echo "docker=false" >> "$GITHUB_OUTPUT"; fi
+          if echo "$CHANGED" | grep -qE '^(\.github/workflows/ci\.yml|backend/)'; then echo "backend=true" >> "$GITHUB_OUTPUT"; else echo "backend=false" >> "$GITHUB_OUTPUT"; fi
+          if echo "$CHANGED" | grep -qE '^(\.github/workflows/ci\.yml|frontend/|wrangler\.toml|package\.json)'; then echo "frontend=true" >> "$GITHUB_OUTPUT"; else echo "frontend=false" >> "$GITHUB_OUTPUT"; fi
+          if echo "$CHANGED" | grep -qE '^(\.github/workflows/ci\.yml|mobile/)'; then echo "mobile=true" >> "$GITHUB_OUTPUT"; else echo "mobile=false" >> "$GITHUB_OUTPUT"; fi
+          if echo "$CHANGED" | grep -qE '^(\.github/workflows/ci\.yml|docker-compose\.yml|infra/|backend/Dockerfile|frontend/Dockerfile)'; then echo "docker=true" >> "$GITHUB_OUTPUT"; else echo "docker=false" >> "$GITHUB_OUTPUT"; fi
 
   backend:
     name: Backend Tests & Lint

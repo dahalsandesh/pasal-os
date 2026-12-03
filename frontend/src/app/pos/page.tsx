@@ -37,6 +37,8 @@ export default function PosPage() {
   const [barcodeInput, setBarcodeInput] = useState("");
   const [cart, setCart] = useState<CartLineDraft[]>([]);
   const [priceTier, setPriceTier] = useState<PriceTier>("RETAIL");
+  const [camOpen, setCamOpen] = useState(false);
+  const [lastScanFeedback, setLastScanFeedback] = useState<string | null>(null);
   const [unknownLookup, setUnknownLookup] = useState<BarcodeLookupResponse | null>(null);
   const [restockProductId, setRestockProductId] = useState<string | null>(null);
   const [completedSale, setCompletedSale] = useState<SaleRecord | null>(null);
@@ -115,8 +117,13 @@ export default function PosPage() {
     setBarcodeInput("");
     try {
       const lookup = await apiFetch<BarcodeLookupResponse>(`/products/lookup/?barcode=${encodeURIComponent(clean)}`);
-      if (lookup.foundInStore && lookup.product) addProductToCart(lookup.product);
-      else setUnknownLookup(lookup);
+      if (lookup.foundInStore && lookup.product) {
+        addProductToCart(lookup.product);
+        setLastScanFeedback(`Added: ${lookup.product.name}`);
+      } else {
+        setLastScanFeedback(`New barcode: ${clean}`);
+        setUnknownLookup(lookup);
+      }
     } catch (err) {
       notify("error", "Barcode lookup failed", err instanceof Error ? err.message : undefined);
     }
@@ -125,9 +132,14 @@ export default function PosPage() {
   usePosKeyboard({
     barcodeRef,
     searchRef,
-    modalOpen: Boolean(unknownLookup || completedSale || restockProductId),
+    modalOpen: Boolean(unknownLookup || completedSale || restockProductId || camOpen),
     onBarcodeScan: (code) => void handleBarcodeLookup(code),
-    onEscape: () => { setUnknownLookup(null); setCompletedSale(null); setRestockProductId(null); },
+    onEscape: () => {
+      setUnknownLookup(null);
+      setCompletedSale(null);
+      setRestockProductId(null);
+      setCamOpen(false);
+    },
   });
 
   const handleRemoteScan = useCallback((event: SseScanEvent) => {
@@ -207,6 +219,7 @@ export default function PosPage() {
                 onQueryChange={setQuery}
                 onBarcodeChange={setBarcodeInput}
                 onBarcodeSubmit={(code) => void handleBarcodeLookup(code)}
+                onOpenCam={() => setCamOpen(true)}
                 onSelectProduct={addProductToCart}
               />
             </div>
@@ -245,9 +258,14 @@ export default function PosPage() {
         canManage={canManage}
         cartCount={cart.length}
         cartTotal={cartSnapshot.total}
+        camOpen={camOpen}
+        lastScanFeedback={lastScanFeedback}
         unknownLookup={unknownLookup}
         restockProductId={restockProductId}
         completedSale={completedSale}
+        onOpenCam={() => setCamOpen(true)}
+        onCloseCam={() => setCamOpen(false)}
+        onCamDetected={(code) => void handleBarcodeLookup(code)}
         onUnknownClose={() => setUnknownLookup(null)}
         onUnknownCreated={(created) => {
           setUnknownLookup(null);

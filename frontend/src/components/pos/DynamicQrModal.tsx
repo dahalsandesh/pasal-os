@@ -4,9 +4,10 @@
  * Dynamic payment QR modal showing live NPR amount, authentic re-encoded EMVCo QR
  * (when store standee EMVCo payload is configured), bank account fallback copy, and confirmation.
  */
-import { CheckCircle2, Copy, QrCode, X } from "lucide-react";
+import { CheckCircle2, Copy, QrCode } from "lucide-react";
 import { useState } from "react";
 import { QrCodeGraphic } from "@/components/ui/CodeGraphics";
+import { ModalFrame } from "@/components/ui/ModalFrame";
 import { buildDynamicPaymentQrPayload } from "@/lib/qr-barcode";
 import type { StoreSummary } from "@/lib/types";
 
@@ -47,63 +48,58 @@ export function DynamicQrModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-2xl">
-        <div className="mb-3 flex items-center justify-between">
-          <span className="inline-flex items-center gap-1.5 rounded-md border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-800">
-            <QrCode className="h-3.5 w-3.5" />
-            {provider}
-          </span>
-          <button type="button" onClick={onClose} aria-label="Close payment QR" className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        <h3 className="text-sm font-semibold text-slate-900">{store.bankAccountName || store.storeName}</h3>
-        <div className="mt-1 text-2xl font-bold tabular-nums text-teal-700">NPR {amountNpr.toFixed(2)}</div>
-
-        {(store.bankName || store.bankAccountNumber) && (
-          <div className="mt-2 flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] text-slate-700">
-            <span>
-              {store.bankName ? `${store.bankName} · ` : ""}
-              <strong className="font-mono">{store.bankAccountNumber}</strong>
-            </span>
-            {store.bankAccountNumber && (
-              <button type="button" onClick={() => void handleCopyAccount()} className="text-teal-700 hover:text-teal-900" title="Copy A/C">
-                <Copy className="h-3.5 w-3.5" />
-              </button>
-            )}
-            {copied && <span className="font-semibold text-emerald-700">Copied</span>}
-          </div>
-        )}
-
-        <div className="my-4 flex justify-center">
-          <QrCodeGraphic value={payload} size={210} label="Dynamic Payment QR" />
-        </div>
-
-        <p className="mb-4 text-[11px] text-slate-500">
-          {isRealEmvTemplate
-            ? store.qrAutoFillRemarks === false
-              ? "Official shop QR active — amount locked; customer enters remarks."
-              : `Official shop QR active — remarks auto-filled (${reference}).`
-            : "Tip: Scan your Fonepay/NepalPay standee QR in Store Settings (or Mobile App) so banking apps auto-fill merchant + amount."}
-        </p>
-
+    <ModalFrame
+      maxWidth="sm"
+      title={
+        <>
+          <QrCode className="h-4 w-4 text-teal-700" />
+          <span>{provider}</span>
+        </>
+      }
+      bodyClassName="px-5 py-4 text-center"
+      closeLabel="Close payment QR"
+      footer={
         <div className="flex gap-2">
           <button type="button" onClick={onClose} className="flex-1 rounded-lg border border-slate-300 bg-white py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
             Back
           </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={onConfirmPaid}
-            className="flex flex-[2] items-center justify-center gap-1.5 rounded-lg bg-[#0f766e] py-2.5 text-xs font-semibold text-white hover:bg-[#115e59] disabled:opacity-50"
-          >
+          <button type="button" disabled={busy} onClick={onConfirmPaid} className="flex flex-[2] items-center justify-center gap-1.5 rounded-lg bg-[#0f766e] py-2.5 text-xs font-semibold text-white hover:bg-[#115e59] disabled:opacity-50">
             <CheckCircle2 className="h-4 w-4" />
             {busy ? "Saving Bill..." : "Payment Received"}
           </button>
         </div>
+      }
+      onClose={onClose}
+    >
+      <h3 className="text-sm font-semibold text-slate-900">{store.bankAccountName || store.storeName}</h3>
+      <div className="mt-1 text-2xl font-bold tabular-nums text-teal-700">NPR {amountNpr.toFixed(2)}</div>
+
+      {(store.bankName || store.bankAccountNumber) && (
+        <div className="mt-2 flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] text-slate-700">
+          <span>
+            {store.bankName ? `${store.bankName} · ` : ""}
+            <strong className="font-mono">{store.bankAccountNumber}</strong>
+          </span>
+          {store.bankAccountNumber && (
+            <button type="button" onClick={() => void handleCopyAccount()} className="text-teal-700 hover:text-teal-900" title="Copy A/C">
+              <Copy className="h-3.5 w-3.5" />
+            </button>
+          )}
+          {copied && <span className="font-semibold text-emerald-700">Copied</span>}
+        </div>
+      )}
+
+      <div className="my-4 flex justify-center">
+        <QrCodeGraphic value={payload} size={200} label="Dynamic Payment QR" />
       </div>
-    </div>
+
+      <p className="text-[11px] text-slate-500">
+        {isRealEmvTemplate
+          ? store.qrAutoFillRemarks === false
+            ? "Official shop QR active — amount locked; customer enters remarks."
+            : `Official shop QR active — remarks auto-filled (${reference}).`
+          : "Tip: Scan your Fonepay/NepalPay standee QR in Store Settings (or Mobile App) so banking apps auto-fill merchant + amount."}
+      </p>
+    </ModalFrame>
   );
 }

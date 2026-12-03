@@ -4,8 +4,9 @@
  * Atomic Supplier Purchase Return modal reducing product/batch stock and Sahuji payable
  * balance cleanly for Pharmacy near-expiry returns or Clothing defective-lot returns.
  */
-import { RotateCcw, X } from "lucide-react";
+import { RotateCcw } from "lucide-react";
 import { useEffect, useState } from "react";
+import { ModalFrame } from "@/components/ui/ModalFrame";
 import { useToast } from "@/components/ui/ToastProvider";
 import { apiFetch } from "@/lib/api-client";
 import type { BatchItem, ProductItem, SupplierItem } from "@/lib/types";
@@ -71,7 +72,7 @@ export function PurchaseReturnModal({
       );
       notify(
         "success",
-        "Returned to Sahuji",
+        "Returned to supplier",
         `Qty ${res.returnedQty} deducted (NPR ${res.creditValue} credit).`,
       );
       onReturned();
@@ -83,19 +84,27 @@ export function PurchaseReturnModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
-        <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
-          <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-            <RotateCcw className="h-4 w-4 text-amber-700" />
-            Return Stock to Supplier (Sahuji)
-          </h3>
-          <button type="button" onClick={onClose} className="rounded-lg p-1 text-slate-400 hover:text-slate-700">
-            <X className="h-4 w-4" />
+    <ModalFrame
+      maxWidth="md"
+      title={
+        <>
+          <RotateCcw className="h-4 w-4 text-amber-700" />
+          <span>Purchase Return to Supplier</span>
+        </>
+      }
+      footer={
+        <div className="flex justify-end gap-2 text-xs">
+          <button type="button" onClick={onClose} className="rounded-lg border border-slate-300 px-4 py-2 font-medium text-slate-700">
+            Cancel
+          </button>
+          <button type="submit" form="purchase-return-form" disabled={saving || !productId} className="rounded-lg bg-amber-700 px-4 py-2 font-semibold text-white hover:bg-amber-800 disabled:opacity-50">
+            {saving ? "Returning..." : "Confirm Purchase Return"}
           </button>
         </div>
-
-        <form onSubmit={handleSubmit} className="space-y-3 text-xs">
+      }
+      onClose={onClose}
+    >
+      <form id="purchase-return-form" onSubmit={handleSubmit} className="space-y-3 text-xs">
           <div>
             <label className="mb-1 block font-medium text-slate-700">Product</label>
             <select value={productId} onChange={(e) => setProductId(e.target.value)} className={FIELD_CLS}>
@@ -148,17 +157,7 @@ export function PurchaseReturnModal({
             <label className="mb-1 block font-medium text-slate-700">Reason / Remarks</label>
             <input value={reason} onChange={(e) => setReason(e.target.value)} className={FIELD_CLS} />
           </div>
-
-          <div className="flex justify-end gap-2 pt-2">
-            <button type="button" onClick={onClose} className="rounded-lg border border-slate-300 px-4 py-2 font-medium text-slate-700">
-              Cancel
-            </button>
-            <button type="submit" disabled={saving || !productId} className="rounded-lg bg-amber-700 px-4 py-2 font-semibold text-white hover:bg-amber-800 disabled:opacity-50">
-              {saving ? "Returning..." : "Confirm Purchase Return"}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+      </form>
+    </ModalFrame>
   );
 }

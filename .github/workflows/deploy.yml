@@ -59,11 +59,10 @@ jobs:
         working-directory: backend
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          NODE_ENV: production
         run: |
           npm ci
           npx prisma generate
-          npx tsx prisma/seed.ts
+          NODE_ENV=production npm run seed
 
       - name: Notify Render Deploy Hook
         if: steps.cfg.outputs.has_hook == 'true'

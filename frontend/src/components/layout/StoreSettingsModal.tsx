@@ -4,11 +4,12 @@
  * Dynamic Store Settings, Payment QR setup, R2 storage policy readout, and
  * staff onboarding modal guarded cleanly for Store Owners.
  */
-import { Camera, HardDrive, QrCode, Settings, X } from "lucide-react";
+import { HardDrive, Settings } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { StoreFeaturesPanel } from "@/components/layout/StoreFeaturesPanel";
+import { StoreQrSettingsCard } from "@/components/layout/StoreQrSettingsCard";
 import { StoreTeamSection } from "@/components/layout/StoreTeamSection";
-import { QrCodeGraphic } from "@/components/ui/CodeGraphics";
+import { ModalFrame } from "@/components/ui/ModalFrame";
 import { useToast } from "@/components/ui/ToastProvider";
 import { WebCameraScannerModal } from "@/components/ui/WebCameraScannerModal";
 import { apiFetch, loadStoredSession, saveStoredSession } from "@/lib/api-client";
@@ -165,19 +166,29 @@ export function StoreSettingsModal({
   });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-      <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
-        <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
-          <h3 className="flex items-center gap-2 text-base font-semibold text-slate-900">
+    <>
+      <ModalFrame
+        maxWidth="2xl"
+        title={
+          <>
             <Settings className="h-4 w-4 text-teal-700" />
-            Store Configuration &amp; Payment QR
-          </h3>
-          <button type="button" onClick={onClose} aria-label="Close settings" className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        <form onSubmit={handleSaveSettings} className="space-y-4 text-xs">
+            <span>Store Configuration &amp; Payment QR</span>
+          </>
+        }
+        closeLabel="Close settings"
+        footer={
+          <div className="flex justify-end gap-2 text-xs">
+            <button type="button" onClick={onClose} className="rounded-lg border border-slate-300 bg-white px-4 py-2 font-medium text-slate-700 hover:bg-slate-50">
+              Close
+            </button>
+            <button type="submit" form="store-settings-form" disabled={saving} className="rounded-lg bg-[#0f766e] px-5 py-2 font-semibold text-white hover:bg-[#115e59] disabled:opacity-50">
+              {saving ? "Saving..." : "Save Store Settings"}
+            </button>
+          </div>
+        }
+        onClose={onClose}
+      >
+        <form id="store-settings-form" onSubmit={handleSaveSettings} className="space-y-4 text-xs">
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label className="mb-1 block font-medium text-slate-700">Store Name</label>
@@ -213,42 +224,26 @@ export function StoreSettingsModal({
             </label>
           </div>
 
-          <div className="grid gap-4 rounded-xl border border-teal-200 bg-teal-50/40 p-4 sm:grid-cols-12">
-            <div className="space-y-2 sm:col-span-8">
-              <div className="flex items-center gap-1.5 font-semibold text-teal-900">
-                <QrCode className="h-4 w-4 text-teal-700" />
-                Dynamic Bank &amp; Fonepay / NepalQR Setup
-              </div>
-              <div className="grid gap-2 sm:grid-cols-2">
-                <input value={qrProviderLabel} onChange={(e) => setQrProviderLabel(e.target.value)} placeholder="Channel (Fonepay / NepalPay)" className={INPUT_CLS} />
-                <input value={bankName} onChange={(e) => setBankName(e.target.value)} placeholder="Bank / Wallet (e.g. Nabil Bank)" className={INPUT_CLS} />
-                <input value={bankAccountName} onChange={(e) => setBankAccountName(e.target.value)} placeholder="Account Holder Name" className={INPUT_CLS} />
-                <input value={bankAccountNumber} onChange={(e) => setBankAccountNumber(e.target.value)} placeholder="Account No / Wallet ID" className={`${INPUT_CLS} font-mono`} />
-              </div>
-              <div className="flex gap-1.5">
-                <input value={qrMerchantCode} onChange={(e) => setQrMerchantCode(e.target.value)} placeholder="Paste official Fonepay/NepalPay EMVCo QR (000201...) or scan standee" className={`${INPUT_CLS} font-mono`} />
-                <button type="button" onClick={() => setScanningQr(true)} title="Scan standee QR with camera" className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-teal-300 bg-white px-2.5 py-2 text-[11px] font-semibold text-teal-800 hover:bg-teal-50">
-                  <Camera className="h-3.5 w-3.5" />
-                  Scan
-                </button>
-              </div>
-              <input value={receiptFooter} onChange={(e) => setReceiptFooter(e.target.value)} placeholder="Thermal Slip Footer Message" className={INPUT_CLS} />
-              <div className="flex flex-wrap gap-4">
-                <label className="flex items-center gap-1.5 text-slate-700">
-                  <input type="checkbox" checked={qrAutoFillRemarks} onChange={(e) => setQrAutoFillRemarks(e.target.checked)} className="accent-teal-700" />
-                  Auto-fill bill # in QR remarks
-                </label>
-                <label className="flex items-center gap-1.5 text-slate-700">
-                  <input type="checkbox" checked={useBsDates} onChange={(e) => setUseBsDates(e.target.checked)} className="accent-teal-700" />
-                  Print BS date
-                </label>
-              </div>
-            </div>
-            <div className="flex flex-col items-center justify-center rounded-xl border border-teal-200 bg-white p-3 sm:col-span-4">
-              <QrCodeGraphic value={previewQr} size={104} label="Store Sample QR" />
-              <span className="mt-1.5 text-[10px] font-medium text-slate-500">Sample NPR 100 QR</span>
-            </div>
-          </div>
+          <StoreQrSettingsCard
+            qrProviderLabel={qrProviderLabel}
+            setQrProviderLabel={setQrProviderLabel}
+            bankName={bankName}
+            setBankName={setBankName}
+            bankAccountName={bankAccountName}
+            setBankAccountName={setBankAccountName}
+            bankAccountNumber={bankAccountNumber}
+            setBankAccountNumber={setBankAccountNumber}
+            qrMerchantCode={qrMerchantCode}
+            setQrMerchantCode={setQrMerchantCode}
+            receiptFooter={receiptFooter}
+            setReceiptFooter={setReceiptFooter}
+            qrAutoFillRemarks={qrAutoFillRemarks}
+            setQrAutoFillRemarks={setQrAutoFillRemarks}
+            useBsDates={useBsDates}
+            setUseBsDates={setUseBsDates}
+            previewQr={previewQr}
+            onScanQr={() => setScanningQr(true)}
+          />
 
           <StoreFeaturesPanel
             simpleMode={simpleMode}
@@ -269,16 +264,10 @@ export function StoreSettingsModal({
               </div>
             </div>
           )}
-
-          <div className="flex justify-end">
-            <button type="submit" disabled={saving} className="rounded-lg bg-[#0f766e] px-5 py-2 font-semibold text-white hover:bg-[#115e59] disabled:opacity-50">
-              {saving ? "Saving..." : "Save Store Settings"}
-            </button>
-          </div>
         </form>
 
         {enableStaffRoles && <StoreTeamSection members={data?.members ?? []} onAdded={() => void loadSettings()} />}
-      </div>
+      </ModalFrame>
       {scanningQr && (
         <WebCameraScannerModal
           title="Scan Shop Fonepay / Bank QR"
@@ -291,6 +280,6 @@ export function StoreSettingsModal({
           onClose={() => setScanningQr(false)}
         />
       )}
-    </div>
+    </>
   );
 }

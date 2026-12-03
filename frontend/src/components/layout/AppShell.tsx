@@ -38,7 +38,7 @@ const BASE_NAV: Array<{
 }> = [
   { href: "/pos", key: "nav_pos", short: "POS", icon: ScanBarcode, storeRequired: true },
   { href: "/inventory", key: "nav_inv", short: "Stock", icon: Package, storeRequired: true },
-  { href: "/khata", key: "nav_khata", short: "Khata", icon: BookOpenCheck, storeRequired: true },
+  { href: "/khata", key: "nav_khata", short: "Ledger", icon: BookOpenCheck, storeRequired: true },
   { href: "/finance", key: "nav_fin", short: "Finance", icon: ReceiptText, storeRequired: true },
 ];
 

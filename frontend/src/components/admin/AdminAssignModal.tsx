@@ -3,8 +3,9 @@
 /**
  * Modal allowing Platform Superadmins to invite or assign a user by email to a store role.
  */
-import { UserPlus, X } from "lucide-react";
+import { UserPlus } from "lucide-react";
 import { useState } from "react";
+import { ModalFrame } from "@/components/ui/ModalFrame";
 import { useToast } from "@/components/ui/ToastProvider";
 import { apiFetch } from "@/lib/api-client";
 import type { AdminStoreItem, MemberRole } from "@/lib/types";
@@ -52,29 +53,28 @@ export function AdminAssignModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
-        <div className="mb-4 flex items-start justify-between gap-3">
-          <div>
-            <h3 className="flex items-center gap-2 text-base font-semibold text-slate-900">
-              <UserPlus className="h-4 w-4 text-teal-700" />
-              Assign Store Member
-            </h3>
-            <p className="mt-0.5 text-xs text-slate-500">
-              {store.name} ({store.sector})
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close modal"
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-          >
-            <X className="h-4 w-4" />
+    <ModalFrame
+      maxWidth="md"
+      title={
+        <>
+          <UserPlus className="h-4 w-4 text-teal-700" />
+          <span>Assign Store Member</span>
+        </>
+      }
+      subtitle={`${store.name} (${store.sector})`}
+      footer={
+        <div className="flex justify-end gap-2 text-xs">
+          <button type="button" onClick={onClose} className="rounded-lg border border-slate-300 bg-white px-4 py-2 font-medium text-slate-700 hover:bg-slate-50">
+            Cancel
+          </button>
+          <button type="submit" form="admin-assign-form" disabled={saving} className="rounded-lg bg-[#0f766e] px-4 py-2 font-semibold text-white hover:bg-[#115e59] disabled:opacity-50">
+            {saving ? "Assigning..." : "Assign Member"}
           </button>
         </div>
-
-        <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
+      }
+      onClose={onClose}
+    >
+      <form id="admin-assign-form" onSubmit={handleSubmit} className="space-y-3.5 text-xs">
           <div>
             <label className="mb-1 block font-medium text-slate-700">Email Address</label>
             <input
@@ -130,25 +130,7 @@ export function AdminAssignModal({
               {error}
             </div>
           )}
-
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-lg border border-slate-300 bg-white px-4 py-2 font-medium text-slate-700 hover:bg-slate-50"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="rounded-lg bg-[#0f766e] px-4 py-2 font-semibold text-white hover:bg-[#115e59] disabled:opacity-50"
-            >
-              {saving ? "Assigning..." : "Assign Member"}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+      </form>
+    </ModalFrame>
   );
 }

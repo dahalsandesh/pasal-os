@@ -41,7 +41,7 @@ export function SalesHistoryCard({
   return (
     <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
       <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
-        <h3 className="text-sm font-semibold text-slate-900">Recent Estimates / Sales</h3>
+        <h3 className="text-sm font-semibold text-slate-900">Recent Invoices &amp; Receipts</h3>
         {sales.length > 0 && (
           <button
             type="button"

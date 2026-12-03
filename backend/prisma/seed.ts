@@ -42,17 +42,18 @@ async function main() {
 
 async function syncProductsAndBatches(tx: Prisma.TransactionClient, storeId: string, cfg: SeedStoreSpec) {
   const skuToProduct = new Map<string, { id: string; name: string; cost: string; sell: string }>();
+  const existingProducts = await tx.product.findMany({
+    where: { storeId },
+    include: { batches: true },
+  });
+  const bySku = new Map(existingProducts.map((item) => [item.sku, item]));
+  const byBarcode = new Map(existingProducts.filter((item) => item.barcode).map((item) => [item.barcode!, item]));
 
   for (const p of cfg.products) {
-    const existingBySku = await tx.product.findUnique({
-      where: { storeId_sku: { storeId, sku: p.sku } },
-      include: { batches: true },
-    });
+    const existingBySku = bySku.get(p.sku) ?? null;
 
     if (existingBySku) {
-      const barcodeTaken = p.barcode
-        ? await tx.product.findUnique({ where: { storeId_barcode: { storeId, barcode: p.barcode } } })
-        : null;
+      const barcodeTaken = p.barcode ? byBarcode.get(p.barcode) ?? null : null;
       const safeBarcode = barcodeTaken && barcodeTaken.id !== existingBySku.id ? existingBySku.barcode : p.barcode;
 
       const updated = await tx.product.update({
@@ -72,32 +73,29 @@ async function syncProductsAndBatches(tx: Prisma.TransactionClient, storeId: str
       });
       skuToProduct.set(p.sku, { id: updated.id, name: updated.name, cost: p.costPrice, sell: p.sellingPrice });
 
-      if (p.batches && existingBySku.batches.length === 0) {
-        for (const b of p.batches) {
-          await tx.productBatch.create({
-            data: {
-              storeId,
-              productId: updated.id,
-              batchNumber: b.batchNumber,
-              expiryDate: new Date(Date.now() + b.offsetDays * 24 * 60 * 60 * 1000),
-              quantityRemaining: new Prisma.Decimal(b.qty),
-              costPrice: new Prisma.Decimal(b.cost),
-            },
-          });
-        }
+      if (p.batches && p.batches.length > 0 && existingBySku.batches.length === 0) {
+        await tx.productBatch.createMany({
+          data: p.batches.map((b) => ({
+            storeId,
+            productId: updated.id,
+            batchNumber: b.batchNumber,
+            expiryDate: new Date(Date.now() + b.offsetDays * 24 * 60 * 60 * 1000),
+            quantityRemaining: new Prisma.Decimal(b.qty),
+            costPrice: new Prisma.Decimal(b.cost),
+          })),
+        });
       }
       continue;
     }
 
-    const barcodeTaken = p.barcode
-      ? await tx.product.findUnique({ where: { storeId_barcode: { storeId, barcode: p.barcode } } })
-      : null;
+    const barcodeTaken = p.barcode ? byBarcode.get(p.barcode) ?? null : null;
+    const assignedBarcode = barcodeTaken ? null : p.barcode;
 
     const prod = await tx.product.create({
       data: {
         storeId,
         sku: p.sku,
-        barcode: barcodeTaken ? null : p.barcode,
+        barcode: assignedBarcode,
         name: p.name,
         category: p.category,
         baseUnit: p.baseUnit ?? "pcs",
@@ -116,20 +114,19 @@ async function syncProductsAndBatches(tx: Prisma.TransactionClient, storeId: str
       },
     });
     skuToProduct.set(p.sku, { id: prod.id, name: prod.name, cost: p.costPrice, sell: p.sellingPrice });
+    if (assignedBarcode) byBarcode.set(assignedBarcode, { ...prod, batches: [] });
 
-    if (p.batches) {
-      for (const b of p.batches) {
-        await tx.productBatch.create({
-          data: {
-            storeId,
-            productId: prod.id,
-            batchNumber: b.batchNumber,
-            expiryDate: new Date(Date.now() + b.offsetDays * 24 * 60 * 60 * 1000),
-            quantityRemaining: new Prisma.Decimal(b.qty),
-            costPrice: new Prisma.Decimal(b.cost),
-          },
-        });
-      }
+    if (p.batches && p.batches.length > 0) {
+      await tx.productBatch.createMany({
+        data: p.batches.map((b) => ({
+          storeId,
+          productId: prod.id,
+          batchNumber: b.batchNumber,
+          expiryDate: new Date(Date.now() + b.offsetDays * 24 * 60 * 60 * 1000),
+          quantityRemaining: new Prisma.Decimal(b.qty),
+          costPrice: new Prisma.Decimal(b.cost),
+        })),
+      });
     }
   }
 
@@ -147,21 +144,24 @@ async function seedSingleStore(cfg: SeedStoreSpec, passwordHash: string) {
       await prisma.user.update({ where: { id: existingUser.id }, data: { isSuperadmin: true } });
     }
     const primaryStore = existingUser.memberships[0]!.store;
-    await prisma.$transaction(async (tx) => {
-      await tx.store.update({
-        where: { id: primaryStore.id },
-        data: {
-          qrMerchantCode: primaryStore.qrMerchantCode || cfg.qrMerchantCode,
-          qrProviderLabel: primaryStore.qrProviderLabel || cfg.qrProviderLabel,
-          bankName: primaryStore.bankName || cfg.bankName,
-          bankAccountName: primaryStore.bankAccountName || cfg.bankAccountName,
-          bankAccountNumber: primaryStore.bankAccountNumber || cfg.bankAccountNumber,
-          enableWholesale: Boolean(cfg.enableWholesale || primaryStore.enableWholesale),
-          enableBatchExpiry: Boolean(cfg.enableBatchExpiry || primaryStore.enableBatchExpiry),
-        },
-      });
-      await syncProductsAndBatches(tx, primaryStore.id, cfg);
-    });
+    await prisma.$transaction(
+      async (tx) => {
+        await tx.store.update({
+          where: { id: primaryStore.id },
+          data: {
+            qrMerchantCode: primaryStore.qrMerchantCode || cfg.qrMerchantCode,
+            qrProviderLabel: primaryStore.qrProviderLabel || cfg.qrProviderLabel,
+            bankName: primaryStore.bankName || cfg.bankName,
+            bankAccountName: primaryStore.bankAccountName || cfg.bankAccountName,
+            bankAccountNumber: primaryStore.bankAccountNumber || cfg.bankAccountNumber,
+            enableWholesale: Boolean(cfg.enableWholesale || primaryStore.enableWholesale),
+            enableBatchExpiry: Boolean(cfg.enableBatchExpiry || primaryStore.enableBatchExpiry),
+          },
+        });
+        await syncProductsAndBatches(tx, primaryStore.id, cfg);
+      },
+      { maxWait: 15000, timeout: 60000 },
+    );
     return;
   }
 
@@ -260,7 +260,7 @@ async function seedSingleStore(cfg: SeedStoreSpec, passwordHash: string) {
     }
 
     await tx.store.update({ where: { id: store.id }, data: { nextInvoiceSeq: invSeq } });
-  });
+  }, { maxWait: 15000, timeout: 60000 });
 }
 
 main()

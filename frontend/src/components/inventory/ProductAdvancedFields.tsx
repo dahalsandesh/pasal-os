@@ -2,9 +2,8 @@
 
 /**
  * Collapsible advanced product metadata panel covering Wholesale pricing, Apparel/Stationery
- * variants, Pharmacy FEFO composition/batches, Cafe menu toggle, and CDN image links.
+ * variants, Pharmacy FEFO composition/batches, and low-stock thresholds.
  */
-import { ProductThumb } from "@/components/ui/CodeGraphics";
 import type { StoreSector } from "@/lib/types";
 
 const FIELD_CLS =
@@ -14,9 +13,6 @@ export function ProductAdvancedFields(props: {
   sector: StoreSector;
   enableBatchExpiry?: boolean;
   isEdit: boolean;
-  name: string;
-  imageUrl: string;
-  setImageUrl: (v: string) => void;
   wholesalePrice: string;
   setWholesalePrice: (v: string) => void;
   variant: string;
@@ -41,19 +37,9 @@ export function ProductAdvancedFields(props: {
   setInitialBatchNumber: (v: string) => void;
   initialExpiryDate: string;
   setInitialExpiryDate: (v: string) => void;
-  isMenuItem: boolean;
-  setIsMenuItem: (v: boolean) => void;
 }) {
   return (
     <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
-      <div className="flex items-center gap-3">
-        <ProductThumb imageUrl={props.imageUrl} name={props.name || "Preview"} size="md" />
-        <div className="min-w-0 flex-1">
-          <label className="mb-1 block font-medium text-slate-700">Image URL (Optional)</label>
-          <input value={props.imageUrl} onChange={(e) => props.setImageUrl(e.target.value)} placeholder="https://... (external link saves storage)" className={FIELD_CLS} />
-        </div>
-      </div>
-
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <label className="mb-1 block font-medium text-slate-700">Wholesale Rate (NPR Opt.)</label>

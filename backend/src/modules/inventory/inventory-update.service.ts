@@ -83,6 +83,7 @@ export async function updateStoreProduct(params: {
           : {}),
         ...(params.data.imageUrl !== undefined ? { imageUrl: params.data.imageUrl.trim() } : {}),
       },
+      include: { batches: true },
     });
 
     if (stockDelta && !stockDelta.isZero() && params.userId) {

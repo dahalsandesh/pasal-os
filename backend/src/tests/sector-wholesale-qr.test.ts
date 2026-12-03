@@ -198,4 +198,61 @@ describe("Starter Onboarding, Barcode Link, Clothing Wholesale & Bank QR Setting
     expect(body.returnedQty).toBe("4.00");
     expect(body.supplierPayableBalance).toBe("600.00");
   });
+
+  it("saves compressed product data images safely and tracks expiry batches even without manual batch #", async () => {
+    const auth = await registerFixture(app, "kirana-exp@test.np", "Patan Kirana", "GROCERY");
+    const sampleTinyPng =
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=";
+
+    const createRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/products/",
+      headers: auth.headers,
+      payload: {
+        name: "Amul Taaza 1L",
+        costPrice: 115,
+        sellingPrice: 140,
+        totalStock: 10,
+        imageUrl: sampleTinyPng,
+        initialExpiryDate: "2027-03-15",
+      },
+    });
+    expect(createRes.statusCode).toBe(201);
+    const created = createRes.json() as { id: string; imageUrl: string; nearestExpiryDate: string | null };
+    expect(created.imageUrl).toBe(sampleTinyPng);
+    expect(created.nearestExpiryDate).toBe("2027-03-15");
+
+    const svgReject = await app.inject({
+      method: "POST",
+      url: "/api/v1/products/",
+      headers: auth.headers,
+      payload: {
+        name: "Unsafe SVG",
+        costPrice: 10,
+        sellingPrice: 20,
+        imageUrl: "data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=",
+      },
+    });
+    expect(svgReject.statusCode).toBe(400);
+
+    const stockInRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/stock-in/",
+      headers: auth.headers,
+      payload: {
+        items: [{ productId: created.id, quantity: 5, unitCost: 116, expiryDate: "2027-01-10" }],
+      },
+    });
+    expect(stockInRes.statusCode).toBe(201);
+
+    const listRes = await app.inject({
+      method: "GET",
+      url: "/api/v1/products/",
+      headers: auth.headers,
+    });
+    const listed = (listRes.json() as { items: Array<{ id: string; nearestExpiryDate: string | null }> }).items.find(
+      (i) => i.id === created.id,
+    );
+    expect(listed?.nearestExpiryDate).toBe("2027-01-10");
+  });
 });

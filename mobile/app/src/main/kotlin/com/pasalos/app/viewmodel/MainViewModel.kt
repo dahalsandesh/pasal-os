@@ -171,10 +171,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
       _uiState.update { it.copy(isCameraStandby = true) }
     } else {
       lastActivityMs = SystemClock.elapsedRealtime()
-      if (isWebBridgeNeeded()) {
-        _uiState.value.activeStore?.let { store ->
-          _uiState.value.selectedSessionId?.let { sid -> connectCounterSocket(sid, store.storeId) }
-        }
+      _uiState.value.activeStore?.let { store ->
+        refreshStoreContext(store)
       }
     }
   }
@@ -786,7 +784,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
       _uiState.update { it.copy(actionBusy = true, errorBanner = null) }
       runCatching { api.settleCustomerUdharo(customerId, amount, "CASH") }
         .onSuccess {
-          _uiState.update { it.copy(actionBusy = false, statusBanner = "Collected NPR ${"%.2f".format(amount)} Udharo") }
+          _uiState.update { it.copy(actionBusy = false, statusBanner = "Recorded NPR ${"%.2f".format(amount)} receipt") }
           _uiState.value.activeStore?.let { refreshStoreContext(it) }
         }
         .onFailure { err ->

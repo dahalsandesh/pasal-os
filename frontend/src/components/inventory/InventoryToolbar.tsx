@@ -5,6 +5,7 @@
  * actions when Store Simple Mode is enabled.
  */
 import { Boxes, Camera, History, Plus, RotateCcw, Search, Upload } from "lucide-react";
+import type { RefObject } from "react";
 import { useLocale } from "@/lib/i18n";
 
 export type InvFilter = "all" | "low_stock" | "missing_barcode" | "expiring_soon" | "expired";
@@ -12,6 +13,7 @@ export type InvFilter = "all" | "low_stock" | "missing_barcode" | "expiring_soon
 export function InventoryToolbar({
   filter,
   query,
+  searchRef,
   canManage,
   isSimple,
   showExpiry,
@@ -28,6 +30,7 @@ export function InventoryToolbar({
 }: {
   filter: InvFilter;
   query: string;
+  searchRef?: RefObject<HTMLInputElement | null>;
   canManage: boolean;
   isSimple: boolean;
   showExpiry: boolean;
@@ -103,9 +106,10 @@ export function InventoryToolbar({
       <div className="flex h-10 items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3.5 shadow-xs focus-within:border-teal-600">
         <Search className="h-4 w-4 text-slate-400" />
         <input
+          ref={searchRef}
           value={query}
           onChange={(e) => onQuery(e.target.value)}
-          placeholder="Filter by product name, SKU, barcode, or composition..."
+          placeholder="Filter by product name, SKU, barcode, or scan USB barcode..."
           className="w-full bg-transparent text-xs text-slate-900 placeholder:text-slate-400 outline-none"
         />
         <button type="button" onClick={onOpenCam} title="Scan barcode via camera" className="inline-flex shrink-0 items-center gap-1 rounded-md border border-teal-200 bg-teal-50 px-2 py-1 text-[11px] font-semibold text-teal-800 hover:bg-teal-100">

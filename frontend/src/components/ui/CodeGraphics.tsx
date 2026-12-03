@@ -9,9 +9,12 @@ import QRCode from "qrcode";
 import { useEffect, useState } from "react";
 import { encodeCode128B } from "@/lib/qr-barcode";
 
-function toSafeHttpUrl(raw?: string): string {
+const SAFE_RASTER_DATA_RE = /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/;
+
+function toSafeImageSrc(raw?: string): string {
   const trimmed = raw?.trim() ?? "";
   if (!trimmed) return "";
+  if (SAFE_RASTER_DATA_RE.test(trimmed)) return trimmed;
   try {
     const parsed = new URL(trimmed);
     return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.href : "";
@@ -118,7 +121,7 @@ export function ProductThumb({
   size?: "sm" | "md";
 }) {
   const [failed, setFailed] = useState(false);
-  const safeUrl = toSafeHttpUrl(imageUrl);
+  const safeUrl = toSafeImageSrc(imageUrl);
   const dims = size === "md" ? "h-11 w-11" : "h-9 w-9";
 
   useEffect(() => {

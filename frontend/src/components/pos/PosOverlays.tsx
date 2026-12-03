@@ -1,12 +1,15 @@
 "use client";
 
 /**
- * Sticky mobile cart bar + modal overlays for Unknown Barcode Link/Create,
- * Out-of-Stock Quick Restock, and Printable/WhatsApp Thermal Receipts.
+ * Sticky thumb-reachable POS quick-scan dock + modal overlays for Continuous Camera Scanning,
+ * Unknown Barcode Link/Create, Out-of-Stock Quick Restock, and Printable/WhatsApp Thermal Receipts.
  */
+import { Receipt } from "lucide-react";
 import { QuickStockInModal } from "@/components/inventory/QuickStockInModal";
 import { ThermalSlipModal } from "@/components/pos/ThermalSlipModal";
 import { UnknownBarcodeModal } from "@/components/pos/UnknownBarcodeModal";
+import { FloatingQuickActions } from "@/components/ui/FloatingQuickActions";
+import { WebCameraScannerModal } from "@/components/ui/WebCameraScannerModal";
 import type {
   BarcodeLookupResponse,
   ProductItem,
@@ -22,9 +25,14 @@ export function PosOverlays({
   canManage,
   cartCount,
   cartTotal,
+  camOpen,
+  lastScanFeedback,
   unknownLookup,
   restockProductId,
   completedSale,
+  onOpenCam,
+  onCloseCam,
+  onCamDetected,
   onUnknownClose,
   onUnknownCreated,
   onRestockClose,
@@ -37,26 +45,55 @@ export function PosOverlays({
   canManage: boolean;
   cartCount: number;
   cartTotal: number;
+  camOpen: boolean;
+  lastScanFeedback: string | null;
   unknownLookup: BarcodeLookupResponse | null;
   restockProductId: string | null;
   completedSale: SaleRecord | null;
+  onOpenCam: () => void;
+  onCloseCam: () => void;
+  onCamDetected: (code: string) => void;
   onUnknownClose: () => void;
   onUnknownCreated: (created: ProductItem) => void;
   onRestockClose: () => void;
   onRestockDone: (productId: string) => void;
   onSlipClose: () => void;
 }) {
+  const showExpiry = Boolean(store?.enableBatchExpiry || store?.sector === "PHARMACY");
+  const scannerPaused = Boolean(unknownLookup || restockProductId || completedSale);
+
   return (
     <>
-      {cartCount > 0 && (
-        <div className="fixed right-3 bottom-16 left-3 z-20 flex items-center justify-between rounded-xl border border-teal-700 bg-teal-800 px-4 py-2.5 text-xs text-white shadow-lg lg:hidden">
-          <div>
-            <span className="font-semibold">{cartCount} items</span> • NPR {cartTotal.toFixed(2)}
-          </div>
-          <a href="#pos-checkout-section" className="rounded-lg bg-white px-3 py-1 font-bold text-teal-900">
-            Review &amp; Bill
-          </a>
-        </div>
+      <FloatingQuickActions
+        scanLabel={cartCount > 0 ? "Scan Next" : "Camera Scan"}
+        statusText={cartCount > 0 ? `${cartCount} items • NPR ${cartTotal.toFixed(0)}` : undefined}
+        onScan={onOpenCam}
+        actions={
+          cartCount > 0
+            ? [
+                {
+                  label: `Bill (${cartCount})`,
+                  variant: "accent",
+                  icon: <Receipt className="h-3.5 w-3.5" />,
+                  onClick: () =>
+                    document.getElementById("pos-checkout-section")?.scrollIntoView({ behavior: "smooth" }),
+                },
+              ]
+            : []
+        }
+      />
+
+      {camOpen && (
+        <WebCameraScannerModal
+          title="POS Barcode Scanner"
+          subtitle="Keep scanning multiple items or toggle Single Scan."
+          allowContinuous
+          defaultContinuous
+          paused={scannerPaused}
+          lastFeedback={lastScanFeedback}
+          onDetected={onCamDetected}
+          onClose={onCloseCam}
+        />
       )}
 
       {unknownLookup && store && (
@@ -64,6 +101,8 @@ export function PosOverlays({
           lookup={unknownLookup}
           existingProducts={products}
           canEditInventory={canManage}
+          enableBatchExpiry={showExpiry}
+          saveLabel="Save & Add to Active Bill"
           onCreated={onUnknownCreated}
           onClose={onUnknownClose}
         />
@@ -72,7 +111,7 @@ export function PosOverlays({
       {restockProductId && store && (
         <QuickStockInModal
           sector={store.sector}
-          enableBatchExpiry={Boolean(store.enableBatchExpiry)}
+          enableBatchExpiry={showExpiry}
           products={products}
           suppliers={suppliers}
           initialProductId={restockProductId}

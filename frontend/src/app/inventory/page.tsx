@@ -5,25 +5,21 @@
  * per-row +Stock shortcuts, mobile responsive cards, and live cross-tab synchronization.
  */
 import { Barcode, PackagePlus, Pencil, QrCode } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
-import { CsvImportModal } from "@/components/inventory/CsvImportModal";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { EmptyCatalogCard } from "@/components/inventory/EmptyCatalogCard";
 import { InventoryMobileList } from "@/components/inventory/InventoryMobileList";
-import { InventoryMovementsModal } from "@/components/inventory/InventoryMovementsModal";
+import { InventoryOverlays } from "@/components/inventory/InventoryOverlays";
 import { InventoryToolbar, type InvFilter } from "@/components/inventory/InventoryToolbar";
-import { LabelPrintModal } from "@/components/inventory/LabelPrintModal";
-import { LinkBarcodeModal } from "@/components/inventory/LinkBarcodeModal";
-import { ProductBatchesModal } from "@/components/inventory/ProductBatchesModal";
-import { ProductCreateModal } from "@/components/inventory/ProductCreateModal";
-import { PurchaseReturnModal } from "@/components/inventory/PurchaseReturnModal";
-import { QuickStockInModal } from "@/components/inventory/QuickStockInModal";
 import { AppShell } from "@/components/layout/AppShell";
 import { ProductThumb } from "@/components/ui/CodeGraphics";
-import { WebCameraScannerModal } from "@/components/ui/WebCameraScannerModal";
+import { useToast } from "@/components/ui/ToastProvider";
+import { usePosKeyboard } from "@/hooks/usePosKeyboard";
 import { apiFetch, getActiveStore, loadStoredSession } from "@/lib/api-client";
-import type { ProductItem, StoreSummary, SupplierItem } from "@/lib/types";
+import type { BarcodeLookupResponse, ProductItem, StoreSummary, SupplierItem } from "@/lib/types";
 
 export default function InventoryPage() {
+  const { notify } = useToast();
+  const searchRef = useRef<HTMLInputElement | null>(null);
   const [store, setStore] = useState<StoreSummary | null>(null);
   const [items, setItems] = useState<ProductItem[]>([]);
   const [suppliers, setSuppliers] = useState<SupplierItem[]>([]);
@@ -33,6 +29,7 @@ export default function InventoryPage() {
   const [stockInProductId, setStockInProductId] = useState<string | null>(null);
   const [showStockIn, setShowStockIn] = useState(false);
   const [linkProduct, setLinkProduct] = useState<ProductItem | null>(null);
+  const [unknownLookup, setUnknownLookup] = useState<BarcodeLookupResponse | null>(null);
   const [showCsv, setShowCsv] = useState(false);
   const [showMovements, setShowMovements] = useState(false);
   const [showPurchaseReturn, setShowPurchaseReturn] = useState(false);
@@ -70,6 +67,33 @@ export default function InventoryPage() {
   const lowCount = items.filter((p) => Number(p.totalStock) <= Number(p.lowStockThreshold)).length;
   const missingBarcodeCount = items.filter((p) => !p.barcode).length;
 
+  const handleInventoryScan = useCallback(async (code: string) => {
+    const clean = code.trim();
+    if (!clean) return;
+    setCamOpen(false);
+    try {
+      const lookup = await apiFetch<BarcodeLookupResponse>(`/products/lookup/?barcode=${encodeURIComponent(clean)}`);
+      if (lookup.foundInStore && lookup.product) {
+        if (canManage) {
+          setStockInProductId(lookup.product.id);
+          setShowStockIn(true);
+        } else {
+          setFilter("all");
+          setQuery(lookup.product.barcode || lookup.product.sku);
+        }
+        notify("info", `Found: ${lookup.product.name}`, canManage ? "Ready to add stock" : undefined);
+      } else {
+        setUnknownLookup(lookup);
+      }
+    } catch {
+      setFilter("all");
+      setQuery(clean);
+    }
+  }, [canManage, notify]);
+
+  const anyModalOpen = Boolean(modalProduct || showStockIn || linkProduct || unknownLookup || showCsv || showMovements || showPurchaseReturn || camOpen || batchProduct || labelProduct);
+  usePosKeyboard({ searchRef, modalOpen: anyModalOpen, onBarcodeScan: (code) => void handleInventoryScan(code) });
+
   return (
     <AppShell
       onStoreChanged={(next) => {
@@ -82,6 +106,7 @@ export default function InventoryPage() {
         <InventoryToolbar
           filter={filter}
           query={query}
+          searchRef={searchRef}
           canManage={canManage}
           isSimple={isSimple}
           showExpiry={showExpiry}
@@ -225,39 +250,39 @@ export default function InventoryPage() {
         )}
       </div>
 
-      {modalProduct && store && (
-        <ProductCreateModal sector={store.sector} enableBatchExpiry={showExpiry} editingProduct={modalProduct === "new" ? null : modalProduct} onCreated={() => { setModalProduct(null); void loadData(store, filter, query); }} onClose={() => setModalProduct(null)} />
-      )}
-      {showStockIn && store && (
-        <QuickStockInModal sector={store.sector} enableBatchExpiry={showExpiry} products={items} suppliers={suppliers} initialProductId={stockInProductId ?? undefined} onSuccess={() => { setShowStockIn(false); setStockInProductId(null); void loadData(store, filter, query); }} onClose={() => { setShowStockIn(false); setStockInProductId(null); }} />
-      )}
-      {linkProduct && store && (
-        <LinkBarcodeModal product={linkProduct} onLinked={() => { setLinkProduct(null); void loadData(store, filter, query); }} onClose={() => setLinkProduct(null)} />
-      )}
-      {showCsv && store && (
-        <CsvImportModal onImported={() => { setShowCsv(false); void loadData(store, filter, query); }} onClose={() => setShowCsv(false)} />
-      )}
-      {batchProduct && store && (
-        <ProductBatchesModal product={batchProduct} canManage={canManage} onAdjusted={() => void loadData(store, filter, query)} onClose={() => setBatchProduct(null)} />
-      )}
-      {labelProduct && store && (
-        <LabelPrintModal product={labelProduct} storeName={store.storeName} onClose={() => setLabelProduct(null)} />
-      )}
-      {showMovements && <InventoryMovementsModal onClose={() => setShowMovements(false)} />}
-      {showPurchaseReturn && store && (
-        <PurchaseReturnModal products={items} suppliers={suppliers} onReturned={() => { setShowPurchaseReturn(false); void loadData(store, filter, query); }} onClose={() => setShowPurchaseReturn(false)} />
-      )}
-      {camOpen && (
-        <WebCameraScannerModal
-          title="Scan Product Barcode"
-          onDetected={(code) => {
-            setCamOpen(false);
-            setFilter("all");
-            setQuery(code);
-          }}
-          onClose={() => setCamOpen(false)}
-        />
-      )}
+      <InventoryOverlays
+        store={store}
+        items={items}
+        suppliers={suppliers}
+        canManage={canManage}
+        showExpiry={showExpiry}
+        modalProduct={modalProduct}
+        showStockIn={showStockIn}
+        stockInProductId={stockInProductId}
+        linkProduct={linkProduct}
+        showCsv={showCsv}
+        batchProduct={batchProduct}
+        labelProduct={labelProduct}
+        showMovements={showMovements}
+        showPurchaseReturn={showPurchaseReturn}
+        camOpen={camOpen}
+        unknownLookup={unknownLookup}
+        onReload={() => store && void loadData(store, filter, query)}
+        onCloseProductModal={() => setModalProduct(null)}
+        onOpenStockIn={() => { setStockInProductId(null); setShowStockIn(true); }}
+        onCloseStockIn={() => { setShowStockIn(false); setStockInProductId(null); }}
+        onCloseLink={() => setLinkProduct(null)}
+        onCloseCsv={() => setShowCsv(false)}
+        onCloseBatch={() => setBatchProduct(null)}
+        onCloseLabel={() => setLabelProduct(null)}
+        onCloseMovements={() => setShowMovements(false)}
+        onCloseReturn={() => setShowPurchaseReturn(false)}
+        onOpenCam={() => setCamOpen(true)}
+        onCloseCam={() => setCamOpen(false)}
+        onCamDetected={(code) => void handleInventoryScan(code)}
+        onCloseUnknown={() => setUnknownLookup(null)}
+        onOpenAdd={() => setModalProduct("new")}
+      />
     </AppShell>
   );
 }

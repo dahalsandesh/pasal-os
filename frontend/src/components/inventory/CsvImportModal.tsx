@@ -4,8 +4,9 @@
  * Bulk CSV catalog uploader supporting .csv file uploads, downloadable sample template,
  * unbarcoded items, and comma-separated paste import via /products/import-csv/.
  */
-import { Download, FileSpreadsheet, Upload, X } from "lucide-react";
+import { Download, FileSpreadsheet, Upload } from "lucide-react";
 import { useState } from "react";
+import { ModalFrame } from "@/components/ui/ModalFrame";
 import { useToast } from "@/components/ui/ToastProvider";
 import { apiFetch, broadcastStoreChange } from "@/lib/api-client";
 
@@ -65,29 +66,28 @@ export function CsvImportModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
-        <div className="mb-4 flex items-center justify-between">
-          <div>
-            <h3 className="flex items-center gap-2 text-base font-semibold text-slate-900">
-              <Upload className="h-4 w-4 text-teal-700" />
-              Upload CSV / Catalog Sheet
-            </h3>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Leave barcode empty for loose goods — link barcodes anytime later.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close modal"
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-          >
-            <X className="h-4 w-4" />
+    <ModalFrame
+      maxWidth="lg"
+      title={
+        <>
+          <Upload className="h-4 w-4 text-teal-700" />
+          <span>Upload CSV / Catalog Sheet</span>
+        </>
+      }
+      subtitle="Leave barcode empty for loose goods — link barcodes anytime later."
+      footer={
+        <div className="flex justify-end gap-2 text-xs">
+          <button type="button" onClick={onClose} className="rounded-lg border border-slate-300 bg-white px-4 py-2 font-medium text-slate-700 hover:bg-slate-50">
+            Cancel
+          </button>
+          <button type="submit" form="csv-import-form" disabled={saving} className="rounded-lg bg-[#0f766e] px-4 py-2 font-semibold text-white hover:bg-[#115e59] disabled:opacity-50">
+            {saving ? "Importing..." : "Run CSV Import"}
           </button>
         </div>
-
-        <form onSubmit={handleImport} className="space-y-3.5 text-xs">
+      }
+      onClose={onClose}
+    >
+      <form id="csv-import-form" onSubmit={handleImport} className="space-y-3.5 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
             <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-teal-200 bg-white px-3 py-1.5 font-semibold text-teal-800 hover:bg-teal-50">
               <FileSpreadsheet className="h-3.5 w-3.5" />
@@ -120,24 +120,7 @@ export function CsvImportModal({
               {error}
             </div>
           )}
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-lg border border-slate-300 bg-white px-4 py-2 font-medium text-slate-700 hover:bg-slate-50"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="rounded-lg bg-[#0f766e] px-4 py-2 font-semibold text-white hover:bg-[#115e59] disabled:opacity-50"
-            >
-              {saving ? "Importing..." : "Run CSV Import"}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+      </form>
+    </ModalFrame>
   );
 }
